@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Космическая битва: Эволюция</title>
+<title>Космическая битва</title>
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #000; color: #fff; font-family: monospace; overflow: hidden; }
@@ -53,7 +53,7 @@
 
     <!-- Меню -->
     <div id="menuScreen" class="screen">
-        <h1 style="margin-bottom:4px;">КОСМИЧЕСКАЯ БИТВА: ЭВОЛЮЦИЯ</h1>
+        <h1 style="margin-bottom:4px;">КОСМИЧЕСКАЯ БИТВА</h1>
         <div id="menuStats" style="color:#66ccff;margin-bottom:10px;"></div>
         <div class="cols">
             <div class="panel"><h3>Кампания</h3><div id="missionList"></div></div>
@@ -103,7 +103,7 @@ const CLASSES = {
     fighter:     { name: 'Истребитель',    hp: 80,  speed: 4.0, radius: 9,  color: '#66ccff', unlock: 1 },
     interceptor: { name: 'Перехватчик',    hp: 90,  speed: 4.6, radius: 9,  color: '#66ffff', unlock: 2 },
     assault:     { name: 'Штурмовик',      hp: 130, speed: 3.2, radius: 10, color: '#ffcc44', unlock: 3 },
-    bomber:      { name: 'Бомбардировщик', hp: 100, speed: 2.6, radius: 10, color: '#ff88cc', unlock: 4 },
+    bomber:      { name: 'Бомбардировщик', hp: 200, speed: 2.6, radius: 10, color: '#ff88cc', unlock: 4 },
     corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 5 },
     frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 6 },
     cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 7 },
@@ -115,7 +115,7 @@ const WEAPONS = [
     { id:'laser',   name:'Лазер',           damage:30,  clip:12,  ammo:72,   energy:50,  rate:200,  speed:18 },
     { id:'impulse', name:'Импульсные пушки',damage:25,  clip:40,  ammo:240,  energy:20,  rate:200,  speed:15 },
     { id:'plasma',  name:'Плазмопушка',     damage:35,  clip:30,  ammo:180,  energy:35,  rate:300,  speed:11 },
-    { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:48,   energy:40,  rate:400,  speed:19, ttl:30 },
+    { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:48,   energy:40,  rate:400,  speed:19, ttl:30, count:5 },
     { id:'rail',    name:'Рельсотрон',      damage:60,  clip:10,  ammo:60,   energy:100, rate:250,  speed:24, pierce:2 },
     { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:8,    energy:200, rate:1000, speed:8,  splash:80 },
     { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:30,   energy:300, rate:1500, speed:8,  splash:100, count:3 },
