@@ -112,16 +112,17 @@ const CLASSES = {
 
 // ===== Оружие =====
 const WEAPONS = [
-    { id:'laser',   name:'Лазер',           damage:30,  clip:12,  ammo:72,   energy:50,  rate:200,  speed:18 },
-    { id:'impulse', name:'Импульсные пушки',damage:25,  clip:40,  ammo:240,  energy:20,  rate:200,  speed:15 },
-    { id:'plasma',  name:'Плазмопушка',     damage:60,  clip:30,  ammo:180,  energy:35,  rate:300,  speed:8 },
-    { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:48,   energy:40,  rate:400,  speed:19, ttl:30, count:5 },
-    { id:'rail',    name:'Рельсотрон',      damage:35,  clip:10,  ammo:60,   energy:100, rate:250,  speed:24, pierce:2 },
-    { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:8,    energy:200, rate:1000, speed:8,  splash:80 },
-    { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:30,   energy:300, rate:1500, speed:8,  splash:100, count:3 },
-    { id:'turbo',   name:'Турбулазер',      damage:35,  clip:120, ammo:1200, energy:40,  rate:150,  speed:20, overheat:20 },
+    { id:'rail',    name:'Рельсотрон',      damage:25,  clip:10,  ammo:100,   energy:10, rate:250,  speed:18, pierce:2 },
+    { id:'laser',   name:'Лазер',           damage:30,  clip:12,  ammo:Infinity,   energy:20,  rate:200,  speed:30 },
+    { id:'impulse', name:'Импульсные пушки',damage:30,  clip:40,  ammo:Infinity,  energy:50,  rate:200,  speed:18 },
+    { id:'plasma',  name:'Плазмопушка',     damage:70,  clip:30,  ammo:Infinity,  energy:50,  rate:300,  speed:8 },
+    { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:Infinity,   energy:40,  rate:400,  speed:19, ttl:30, count:5 },
+    { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:10,    energy:200, rate:1000, speed:8,  splash:80, unlock: 2 },
+    { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:5,   energy:300, rate:1500, speed:8,  splash:100, count:3, unlock: 3 },
+    { id:'turbo',   name:'Турбулазер',      damage:40,  clip:120, ammo:Infinity, energy:40,  rate:150,  speed:35, overheat:20, unlock: 4 },
     { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity, energy:500, rate:2000, speed:14, splash:150, cruiserOnly:true },
-    { id:'torpedo', name:'Стелс-торпеда',   damage:200, clip:1,   ammo:4,    energy:150, rate:1200, speed:10, stealth:true }
+   { id: 'healBeam', name: 'Целительный луч',damage: 0, clip: Infinity, ammo: Infinity, energy: 100, rate: 250, speed: 60, beam: true, healPerTick: 35, range: 60, cooldown: 10, friendlyOnly: true, overheat: 20, unlock: 6 }
+
 ];
 
 // ===== Миссии =====
