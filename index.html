@@ -12,6 +12,7 @@
     #hud .txt { font-size: 13px; margin-bottom: 2px; }
     #objective { color: #ffcc44; font-size: 13px; margin-top: 6px; max-width: 260px; }
     #miniMap { position: absolute; top: 10px; right: 10px; border: 1px solid #0077ff; background: rgba(0,0,20,.7); }
+    #errBox { position: absolute; bottom: 60px; left: 10px; color: #ff5555; font-size: 12px; max-width: 600px; white-space: pre-wrap; z-index: 99; }
     .screen {
         position: absolute; top: 0; left: 0; width: 100%; height: 100%;
         background: rgba(0,0,0,.88);
@@ -32,7 +33,7 @@
     .locked { opacity: .4; cursor: default; }
     #menuHint { color: #ff6666; font-size: 13px; min-height: 16px; margin: 8px; }
     #controls { color: #888; font-size: 12px; margin-top: 12px; line-height: 1.5; }
-    #msg { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #ffcc44; font-size: 16px; text-shadow: 0 0 8px #000; }
+    #msg { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #ffcc44; font-size: 16px; text-shadow: 0 0 8px #000; transition: opacity .5s; }
 </style>
 </head>
 <body>
@@ -46,6 +47,7 @@
     </div>
     <canvas id="miniMap" width="180" height="180"></canvas>
     <div id="msg"></div>
+    <div id="errBox"></div>
 
     <canvas id="game" width="1200" height="800"></canvas>
 
@@ -108,7 +110,7 @@ const CLASSES = {
     carrier:     { name: 'Носитель',       hp: 450, speed: 1.2, radius: 26, color: '#aa66ff', unlock: 8, drone: true }
 };
 
-// ===== Оружие (по ТЗ) =====
+// ===== Оружие =====
 const WEAPONS = [
     { id:'laser',   name:'Лазер',           damage:30,  clip:12,  ammo:72,   energy:50,  rate:200,  speed:18 },
     { id:'impulse', name:'Импульсные пушки',damage:25,  clip:40,  ammo:240,  energy:20,  rate:200,  speed:15 },
@@ -199,8 +201,14 @@ function showMsg(text) {
     const el = document.getElementById('msg');
     el.textContent = text;
     el.style.opacity = 1;
-    setTimeout(() => el.style.opacity = 0, 2500);
+    clearTimeout(showMsg.t);
+    showMsg.t = setTimeout(() => el.style.opacity = 0, 2500);
 }
+
+// Отчёт об ошибках прямо на экране — чтобы сбой не «проглатывался» молча
+window.addEventListener('error', e => {
+    document.getElementById('errBox').textContent = 'Ошибка: ' + e.message;
+});
 
 // ===== Фабрики =====
 function makeShip(clsKey, faction, x, y) {
@@ -225,7 +233,7 @@ function makePlayer(clsKey, x, y) {
     return s;
 }
 function fireProjectile(x, y, rot, spec, faction) {
-    const b = {
+    world.bullets.push({
         x, y,
         vx: Math.cos(rot) * spec.speed,
         vy: Math.sin(rot) * spec.speed,
@@ -235,8 +243,7 @@ function fireProjectile(x, y, rot, spec, faction) {
         splash: spec.splash || 0,
         pierce: spec.pierce || 0,
         stealth: !!spec.stealth
-    };
-    world.bullets.push(b);
+    });
 }
 
 // ===== Мир =====
@@ -248,6 +255,15 @@ function startGame() {
         transports: [], stations: [], relays: [], portal: null,
         queue: m.queue ? m.queue.slice() : [], elapsed: 0, trickTimer: 0
     };
+    // ИСПРАВЛЕНО: звёзды теперь создаются здесь — раньше поле world.stars не
+    // инициализировалось, и игра падала на первом кадре отрисовки
+    world.stars = [];
+    for (let i = 0; i < 250; i++) {
+        world.stars.push({
+            x: rand(0, world.w), y: rand(0, world.h),
+            sz: rand(0.5, 2), b: 0.3 + Math.random() * 0.7
+        });
+    }
     // астероиды (не спавним в центре)
     for (let i = 0; i < m.ast; i++) {
         let x, y;
@@ -286,13 +302,13 @@ function startGame() {
         world.enemies.push(f);
     }
     if (m.name.startsWith('10')) {
-        const car = makeShip('carrier', 'enemy', m.w - 300, m.h / 2);
-        world.enemies.push(car);
+        world.enemies.push(makeShip('carrier', 'enemy', m.w - 300, m.h / 2));
         world.enemies.push(makeShip('cruiser', 'enemy', m.w - 500, m.h / 2 - 300));
         world.enemies.push(makeShip('cruiser', 'enemy', m.w - 500, m.h / 2 + 300));
     }
     player = makePlayer(selClass, m.w / 2, m.h / 2);
     kills = 0; missionStartTime = performance.now();
+    document.getElementById('errBox').textContent = '';
     gameState = 'playing';
     document.getElementById('menuScreen').classList.add('hidden');
 }
@@ -318,9 +334,9 @@ function aiUpdate(s) {
         if (mission.obj === 'sabotage' || s.cls === 'assault') targets = targets.concat(world.relays);
         if (mission.obj === 'capture' && Math.random() < 0.5) targets = targets.concat(world.stations);
     }
-    const { target, dist: d } = nearestOf(s, targets);
+    const nr = nearestOf(s, targets);
+    const target = nr.target, d = nr.dist;
     if (!target) {
-        // патруль
         s.x += Math.cos(s.rot) * s.speed * 0.4;
         s.y += Math.sin(s.rot) * s.speed * 0.4;
         if (Math.random() < 0.02) s.rot += rand(-1, 1);
@@ -347,15 +363,14 @@ function aiUpdate(s) {
             s.rot, { damage: s.dmg, speed: 13, ttl: 60 }, s.faction
         );
     }
-    // носитель выпускает дронов
     if (CLASSES[s.cls].drone) {
         s.droneCd -= 16;
         if (s.droneCd <= 0 && s.drones < 4) {
             s.droneCd = 10000;
             s.drones++;
-            const d1 = makeShip('fighter', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
-            d1.host = s;
-            (s.faction === 'ally' ? world.allies : world.enemies).push(d1);
+            const dr = makeShip('fighter', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
+            dr.host = s;
+            (s.faction === 'ally' ? world.allies : world.enemies).push(dr);
         }
     }
 }
@@ -374,10 +389,8 @@ function playerUpdate() {
     if (keys['KeyS'] || keys['ArrowDown']) { player.y += player.speed * mul; moving = true; }
     if (keys['KeyA'] || keys['ArrowLeft']) { player.x -= player.speed * mul; moving = true; }
     if (keys['KeyD'] || keys['ArrowRight']) { player.x += player.speed * mul; moving = true; }
-    // энергия на движок
     player.energy -= (moving ? t.cost : t.cost * 0.3) * (16 / 1000);
     player.energy = Math.max(0, player.energy);
-    // реактор
     player.energy = Math.min(ENERGY_CAP, player.energy + ENERGY_REGEN * (16 / 1000) * (low ? 1.3 : 1));
 
     clampToWorld(player);
@@ -425,7 +438,7 @@ function damageShip(s, dmg, x, y) {
 function applySplash(b, foes) {
     if (!b.splash) return;
     for (const f of foes) {
-        if (Math.hypot(f.x - b.x, f.y - b.y) < b.splash + f.radius) damageShip(f, b.damage * 0.6, f.x, f.y);
+        if (f.hp > 0 && Math.hypot(f.x - b.x, f.y - b.y) < b.splash + f.radius) damageShip(f, b.damage * 0.6, f.x, f.y);
     }
     explosion(b.x, b.y, 10);
 }
@@ -444,17 +457,15 @@ function removeDead(list) {
 
 // ===== Обновление =====
 function update() {
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing' || !world) return;
     world.elapsed += 16;
 
     playerUpdate();
 
-    // волны
     if (world.queue.length && world.elapsed >= world.queue[0].t * 1000) {
         spawnWave();
         world.queue.shift();
     }
-    // вялый спавн
     if (mission.trick) {
         world.trickTimer += 16;
         if (world.trickTimer > mission.trick * 1000) {
@@ -467,11 +478,9 @@ function update() {
         }
     }
 
-    // ИИ
-    world.allies.forEach(aiUpdate);
-    world.enemies.forEach(aiUpdate);
+    world.allies.slice().forEach(aiUpdate);
+    world.enemies.slice().forEach(aiUpdate);
 
-    // транспорты
     for (const tr of world.transports) {
         const wp = tr.path[tr.wpi];
         const d = Math.hypot(wp.x - tr.x, wp.y - tr.y);
@@ -479,19 +488,16 @@ function update() {
         else { tr.x += (wp.x - tr.x) / d * 1.2; tr.y += (wp.y - tr.y) / d * 1.2; tr.rot = Math.atan2(wp.y - tr.y, wp.x - tr.x); }
     }
 
-    // пули
     const playerSide = [player, ...world.allies];
     for (let i = world.bullets.length - 1; i >= 0; i--) {
         const b = world.bullets[i];
         b.x += b.vx; b.y += b.vy; b.ttl--;
         if (b.x < -50 || b.x > world.w + 50 || b.y < -50 || b.y > world.h + 50 || b.ttl <= 0) { world.bullets.splice(i, 1); continue; }
-        // астероиды
         let hitAst = false;
         for (const a of world.asteroids) {
             if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) { hitAst = true; break; }
         }
         if (hitAst) { explosion(b.x, b.y, 3, '#aaa'); world.bullets.splice(i, 1); continue; }
-        // цели
         const foes = b.faction === 'enemy' ? playerSide.concat(world.transports) : world.enemies.concat(world.relays);
         for (const f of foes) {
             if (f.hp <= 0) continue;
@@ -499,7 +505,6 @@ function update() {
                 damageShip(f, b.damage, b.x, b.y);
                 if (b.splash) applySplash(b, foes);
                 if (b.pierce > 0) b.pierce--; else world.bullets.splice(i, 1);
-                // шум для диверсии
                 if (mission.obj === 'sabotage' && world.relays.includes(f) && f.hp > 0) {
                     if (Math.random() < 0.4) {
                         const p = edgePoint();
@@ -514,12 +519,11 @@ function update() {
     removeDead(world.enemies);
     removeDead(world.allies);
 
-    // астероиды vs корабли
     const allShips = [player, ...world.allies, ...world.enemies];
     for (const s of allShips) {
         for (const a of world.asteroids) {
             const d = Math.hypot(a.x - s.x, a.y - s.y);
-            if (d < a.r + s.radius) {
+            if (d < a.r + s.radius && d > 0) {
                 const push = (a.r + s.radius - d) + 1;
                 s.x += (s.x - a.x) / d * push * 0.5;
                 s.y += (s.y - a.y) / d * push * 0.5;
@@ -528,14 +532,12 @@ function update() {
         }
     }
 
-    // частицы
     for (let i = world.particles.length - 1; i >= 0; i--) {
         const p = world.particles[i];
         p.x += p.vx; p.y += p.vy; p.life -= 0.05;
         if (p.life <= 0) world.particles.splice(i, 1);
     }
 
-    // камера
     cam.x = Math.max(0, Math.min(world.w - W, player.x - W / 2));
     cam.y = Math.max(0, Math.min(world.h - H, player.y - H / 2));
 
@@ -550,7 +552,7 @@ function checkObjective() {
     if (m.obj === 'destroyAll' && enemiesLeft === 0) endGame(true);
     if (m.obj === 'survive' && world.elapsed >= m.survive * 1000) endGame(true);
     if (m.obj === 'protect') {
-        if (world.transports.every(t => t.arrived)) endGame(true);
+        if (world.transports.length && world.transports.every(t => t.arrived)) endGame(true);
         if (world.transports.length === 0) endGame(false, 'Все транспорты уничтожены');
     }
     if (m.obj === 'killTarget' && !world.enemies.some(e => e.isFlagship)) endGame(true);
@@ -560,7 +562,6 @@ function checkObjective() {
         if (enemiesLeft === 0) world.portal.active = true;
         if (world.portal.active && dist(player, world.portal) < 70) endGame(true);
     }
-    // захват станций
     for (const st of world.stations) {
         if (!st.captured) {
             if (dist(player, st) < 160) {
@@ -589,8 +590,9 @@ function endGame(win, reason) {
 // ===== Пересадка (E) =====
 function tryBoard() {
     if (gameState !== 'playing') return;
-    const { target, dist: d } = nearestOf(player, world.allies);
-    if (target && d < 350) {
+    const nr = nearestOf(player, world.allies);
+    if (nr.target && nr.dist < 350) {
+        const target = nr.target;
         world.allies.splice(world.allies.indexOf(target), 1);
         const newShip = makePlayer(selClass, target.x, target.y);
         newShip.rot = target.rot;
@@ -639,22 +641,21 @@ function draw() {
     ctx.save();
     ctx.translate(-cam.x, -cam.y);
 
-    // звёзды (2 слоя параллакса)
     ctx.fillStyle = '#fff';
-    for (const s of world.stars) {
+    // ИСПРАВЛЕНО: страховка на случай отсутствия звёзд
+    const stars = world.stars || [];
+    for (const s of stars) {
         ctx.globalAlpha = s.b;
         ctx.fillRect(s.x - cam.x * 0.5, s.y - cam.y * 0.5, s.sz, s.sz);
     }
     ctx.globalAlpha = 1;
 
-    // астероиды
     ctx.fillStyle = '#556';
     for (const a of world.asteroids) {
         ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.28); ctx.fill();
         ctx.strokeStyle = '#778'; ctx.stroke();
     }
 
-    // объекты
     for (const t of world.transports) {
         ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.rot || 0);
         ctx.fillStyle = '#dddddd'; ctx.fillRect(-t.radius*1.5, -t.radius/1.5, t.radius*3, t.radius*1.2);
@@ -662,7 +663,7 @@ function draw() {
         drawHp(t);
     }
     for (const r of world.relays) {
-        if (r.hp <= 0) { ctx.fillStyle = '#333'; } else { ctx.fillStyle = '#ff4444'; }
+        ctx.fillStyle = r.hp <= 0 ? '#333' : '#ff4444';
         ctx.beginPath(); ctx.arc(r.x, r.y, r.radius, 0, 6.28); ctx.fill();
         ctx.strokeStyle = r.hp > 0 ? '#ffaaaa' : '#555'; ctx.stroke();
     }
@@ -684,16 +685,14 @@ function draw() {
 
     for (const s of world.allies) drawShip(s);
     for (const s of world.enemies) drawShip(s);
-    if (player.hp > 0) drawShip(player);
+    if (player && player.hp > 0) drawShip(player);
 
-    // пули
     for (const b of world.bullets) {
         ctx.globalAlpha = b.stealth ? 0.25 : 1;
         ctx.fillStyle = b.faction === 'enemy' ? '#ff4444' : '#ffee44';
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.fill();
         ctx.globalAlpha = 1;
     }
-    // частицы
     for (const p of world.particles) {
         ctx.globalAlpha = Math.max(0, p.life);
         ctx.fillStyle = p.color;
@@ -701,7 +700,6 @@ function draw() {
         ctx.globalAlpha = 1;
     }
 
-    // прицел
     ctx.strokeStyle = '#fff';
     ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 8, 0, 6.28); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(mouse.x - 12, mouse.y); ctx.lineTo(mouse.x + 12, mouse.y);
@@ -709,8 +707,7 @@ function draw() {
 
     ctx.restore();
 
-    // туманность
-    if (mission.fog) {
+    if (mission && mission.fog) {
         const px = player.x - cam.x, py = player.y - cam.y;
         const g = ctx.createRadialGradient(px, py, 150, px, py, 380);
         g.addColorStop(0, 'rgba(0,0,10,0)');
@@ -753,6 +750,7 @@ function drawMinimap() {
 }
 
 function updateHUD() {
+    if (!player) return;
     const hpP = Math.max(0, player.hp / player.maxHp * 100);
     document.getElementById('healthBar').style.background =
         `linear-gradient(90deg,#ff3333 ${hpP}%,#333 ${hpP}%)`;
@@ -777,10 +775,14 @@ function updateHUD() {
 
 // ===== Цикл =====
 function loop(ts) {
-    const dt = Math.min(100, ts - lastTime);
     lastTime = ts;
-    update();
-    draw();
+    try {
+        update();
+        draw();
+    } catch (err) {
+        // страховка: ошибка больше не останавливает игру молча
+        document.getElementById('errBox').textContent = 'Ошибка: ' + err.message;
+    }
     requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -836,7 +838,11 @@ function renderMenu() {
         const d = document.createElement('div');
         d.className = 'class-card' + (key === selClass ? ' selected' : '') + (locked ? ' locked' : '');
         d.innerHTML = `<b>${c.name}</b>${locked ? ' (ур.' + c.unlock + ')' : ''}<br><small>ХП ${c.hp} · Скорость ${c.speed}</small>`;
-        if (!locked) d.onclick = () => { selClass = key; selWeapons = selWeapons.filter(w => !(WEAPONS.find(v=>v.id===w) || {}).cruiserOnly || key === 'cruiser'); renderMenu(); };
+        if (!locked) d.onclick = () => {
+            selClass = key;
+            if (key !== 'cruiser') selWeapons = selWeapons.filter(id => !WEAPONS.find(v => v.id === id).cruiserOnly);
+            renderMenu();
+        };
         cg.appendChild(d);
     }
     const wg = document.getElementById('weaponGrid');
@@ -861,7 +867,7 @@ function resetGame() {
     document.getElementById('pauseScreen').classList.add('hidden');
     document.getElementById('endScreen').classList.add('hidden');
     document.getElementById('menuScreen').classList.remove('hidden');
-    world = null; player = null;
+    world = null; player = null; mission = null;
     renderMenu();
 }
 
