@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Космическая битва</title>
+    <style>
+        * { margin: 0; padding: 0; }
+        canvas { display: block; }
+        body { background: #000; color: #fff; }
+        #ui { position: absolute; top: 10px; left: 10px; color: white; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="healthBar"></div>
+        <div id="energyBar"></div>
+        <div id="weaponInfo"></div>
+    </div>
+    <canvas id="game"></canvas>
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const ui = document.getElementById('ui');
+        
+        // Настройки
+        const WIDTH = 800;
+        const HEIGHT = 600;
+        let gameState = 'playing';
+        
+        // Энергосистема
+        const ENERGY_CAPACITY = 1000;
+        let energy = ENERGY_CAPACITY;
+        const ENERGY_RECHARGE = 100; // Регенерация энергии в секунду
+        
+        // Оружие
+        const WEAPONS = [
+            {
+                name: 'Лазер',
+                damage: 30,
+                ammo: 72,
+                clip: 12,
+                energyCost: 50,
+                fireRate: 200
+            },
+            {
+                name: 'Импульсные пушки',
+                damage: 25,
+                ammo: 240,
+                clip: 40,
+                energyCost: 20,
+                fireRate: 200
+            },
+            {
+                name: 'Плазмопушка',
+                damage: 35,
+                ammo: 180,
+                clip: 30,
+                energyCost: 35,
+                fireRate: 300
+            },
+            {
+                name: 'Пучок плазмы',
+                damage: 100, // 5×20
+                ammo: 48,
+                clip: 8,
+                energyCost: 40,
+                fireRate: 400
+            },
+            {
+                name: 'Рельсотрон',
+                damage: 60,
+                ammo: 60,
+                clip: 10,
+                energyCost: 0,
+                fireRate: 250
+            },
+            {
+                name: 'Ракеты',
+                damage: 150,
+                ammo: 8,
+                clip: 1,
+                energyCost: 0,
+                fireRate: 1000
+            },
+            {
+                name: 'Ракетный залп',
+                damage: 250,
+                ammo: 30,
+                clip: 5,
+                energyCost: 0,
+                fireRate: 1500
+            },
+            {
+                name: 'Турбулазер',
+                damage: 35,
+                ammo: 1200,
+                clip: 120,
+                energyCost: 40,
+                fireRate: 150
+            },
+            {
+                name: 'ЭМИ-орудие',
+                damage: 300,
+                ammo: Infinity,
+                clip: 1,
+                energyCost: 500,
+                fireRate: 2000
+            },
+            {
+                name: 'Стелс-торпеда',
+                damage: 200,
+                ammo: 4,
+                clip: 1,
+                energyCost: 0,
+                fireRate: 1200
+            }
+        ];
+        
+        // Класс игрока
+        class Player {
+            constructor() {
+                this.x = WIDTH / 2;
+                this.y = HEIGHT / 2;
+                this.health = 100;
