@@ -10,7 +10,7 @@
             position: absolute; top: 10px; left: 10px;
             color: #fff; user-select: none;
         }
-        .menu-screen, .pause-screen, .victory-screen {
+        .menu-screen, .pause-screen, .victory-screen, .defeat-screen {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0, 0, 0, 0.85);
             display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -32,6 +32,7 @@
             cursor: pointer; background: #111;
         }
         .weapon-card.selected { background: #0077ff; border-color: #0077ff; }
+        .weapon-card small { color: #aaa; }
     </style>
 </head>
 <body>
@@ -39,6 +40,7 @@
         <div id="healthBar" style="width:200px;height:12px;background:#333;border:1px solid #fff;margin-bottom:4px;"></div>
         <div id="energyBar" style="width:200px;height:12px;background:#333;border:1px solid #fff;margin-bottom:4px;"></div>
         <div id="weaponInfo" style="font-size:14px;"></div>
+        <div id="killsInfo" style="font-size:14px;color:#ffcc00;"></div>
     </div>
 
     <canvas id="game" width="800" height="600"></canvas>
@@ -48,6 +50,7 @@
         <h2>КОСМИЧЕСКАЯ БИТВА</h2>
         <p>Выберите до 3 видов оружия:</p>
         <div id="weaponsGrid" class="weapons-grid"></div>
+        <p id="menuHint" style="color:#ff6666;font-size:12px;min-height:16px;"></p>
         <button id="startButton">В БОЙ</button>
         <div style="margin-top:20px;color:#888;font-size:12px;">
             WASD — движение<br>
@@ -68,63 +71,90 @@
     <!-- Победа -->
     <div id="victoryScreen" class="victory-screen hidden">
         <h2>ПОБЕДА!</h2>
-        <button id="retryButton">Ещё раз</button>
+        <p id="victoryStats"></p>
+        <button id="retryButton">В меню</button>
+    </div>
+
+    <!-- Поражение -->
+    <div id="defeatScreen" class="defeat-screen hidden">
+        <h2 style="color:#ff3333;">КОРАБЛЬ УНИЧТОЖЕН</h2>
+        <p id="defeatStats"></p>
+        <button id="defeatRetryButton">В меню</button>
     </div>
 
     <script>
         const canvas = document.getElementById('game');
         const ctx = canvas.getContext('2d');
-        const ui = document.getElementById('ui');
         const menuScreen = document.getElementById('menuScreen');
         const pauseScreen = document.getElementById('pauseScreen');
         const victoryScreen = document.getElementById('victoryScreen');
+        const defeatScreen = document.getElementById('defeatScreen');
         const weaponsGrid = document.getElementById('weaponsGrid');
         const startButton = document.getElementById('startButton');
         const resumeButton = document.getElementById('resumeButton');
         const toMenuButton = document.getElementById('toMenuButton');
         const retryButton = document.getElementById('retryButton');
+        const defeatRetryButton = document.getElementById('defeatRetryButton');
 
         const WIDTH = 800;
         const HEIGHT = 600;
 
+        // Константы вынесены наверх — раньше Player обращался к ним до объявления
+        const ENERGY_CAPACITY = 1000;
+        const ENERGY_RECHARGE = 100; // ед. энергии в секунду
+        const RELOAD_TIME = 1500;    // мс на перезарядку магазина
+        const KILLS_TO_WIN = 15;     // сколько врагов нужно уничтожить для победы
+
         const WEAPONS_DATA = [
-            { name: 'Лазер', damage: 30, ammo: 72, clip: 12, energyCost: 50, fireRate: 200 },
-            { name: 'Импульсные пушки', damage: 25, ammo: 240, clip: 40, energyCost: 20, fireRate: 200 },
-            { name: 'Плазмопушка', damage: 35, ammo: 180, clip: 30, energyCost: 35, fireRate: 300 },
-            { name: 'Пучок плазмы', damage: 100, ammo: 48, clip: 8, energyCost: 40, fireRate: 400 },
-            { name: 'Рельсотрон', damage: 60, ammo: 60, clip: 10, energyCost: 0, fireRate: 250 },
-            { name: 'Ракеты', damage: 150, ammo: 8, clip: 1, energyCost: 0, fireRate: 1000 },
-            { name: 'Ракетный залп', damage: 250, ammo: 30, clip: 5, energyCost: 0, fireRate: 1500 },
-            { name: 'Турбулазер', damage: 35, ammo: 1200, clip: 120, energyCost: 40, fireRate: 150 },
-            { name: 'ЭМИ-орудие', damage: 300, ammo: Infinity, clip: 1, energyCost: 500, fireRate: 2000 },
-            { name: 'Стелс-торпеда', damage: 200, ammo: 4, clip: 1, energyCost: 0, fireRate: 1200 }
+            { name: 'Лазер',           damage: 30,  ammo: 72,   clip: 12,  energyCost: 50,  fireRate: 200 },
+            { name: 'Импульсные пушки', damage: 25, ammo: 240,  clip: 40,  energyCost: 20,  fireRate: 200 },
+            { name: 'Плазмопушка',     damage: 35,  ammo: 180,  clip: 30,  energyCost: 35,  fireRate: 300 },
+            { name: 'Пучок плазмы',    damage: 100, ammo: 48,   clip: 8,   energyCost: 40,  fireRate: 400 },
+            { name: 'Рельсотрон',      damage: 60,  ammo: 60,   clip: 10,  energyCost: 0,   fireRate: 250 },
+            { name: 'Ракеты',          damage: 150, ammo: 8,    clip: 1,   energyCost: 0,   fireRate: 1000 },
+            { name: 'Ракетный залп',   damage: 250, ammo: 30,   clip: 5,   energyCost: 0,   fireRate: 1500 },
+            { name: 'Турбулазер',      damage: 35,  ammo: 1200, clip: 120, energyCost: 40,  fireRate: 150 },
+            { name: 'ЭМИ-орудие',      damage: 300, ammo: Infinity, clip: 1, energyCost: 500, fireRate: 2000 },
+            { name: 'Стелс-торпеда',   damage: 200, ammo: 4,    clip: 1,   energyCost: 0,   fireRate: 1200 }
         ];
 
-        let gameState = 'menu'; // 'menu', 'playing', 'paused', 'victory'
+        let gameState = 'menu'; // 'menu', 'playing', 'paused', 'victory', 'defeat'
         let lastTime = 0;
+        let gameStartTime = 0;
+        let kills = 0;
         let keys = {};
-        let mouse = { x: 0, y: 0 };
+        let mouse = { x: WIDTH / 2, y: HEIGHT / 2 };
         let player = null;
-        let enemies = ;
-        let bullets = ;
-        let particles = ;
-        let selectedWeaponsIndices = ;
+        let enemies = [];      // БЫЛО: let enemies = ;  ← синтаксическая ошибка
+        let bullets = [];      // БЫЛО: let bullets = ;
+        let particles = [];    // БЫЛО: let particles = ;
+        let selectedWeaponsIndices = []; // БЫЛО: let selectedWeaponsIndices = ;
 
         // --- UI ---
         function updateUI() {
             const hBar = document.getElementById('healthBar');
             const eBar = document.getElementById('energyBar');
             const wInfo = document.getElementById('weaponInfo');
+            const kInfo = document.getElementById('killsInfo');
             if (!player || gameState !== 'playing') return;
 
-            const hpPercent = Math.max(0, Math.min(100, player.health / 100 * 100));
+            const hpPercent = Math.max(0, Math.min(100, player.health / player.maxHealth * 100));
             hBar.style.background = `linear-gradient(90deg, #ff3333 ${hpPercent}%, #333 ${hpPercent}%)`;
 
             const enPercent = Math.max(0, Math.min(100, player.energy / ENERGY_CAPACITY * 100));
             eBar.style.background = `linear-gradient(90deg, #33ccff ${enPercent}%, #333 ${enPercent}%)`;
 
             const w = player.weapons[player.selectedWeapon];
-            wInfo.textContent = `${w.name} | Урон: ${w.damage} | Патроны: ${w.ammo} | Энергия: ${Math.floor(player.energy)}`;
+            let ammoText;
+            if (w.reloading) {
+                ammoText = 'ПЕРЕЗАРЯДКА...';
+            } else if (w.ammo === Infinity) {
+                ammoText = '∞';
+            } else {
+                ammoText = `${w.clipCurrent}/${w.clip} (всего ${w.ammo})`;
+            }
+            wInfo.textContent = `${w.name} | Урон: ${w.damage} | Патроны: ${ammoText} | Энергия: ${Math.floor(player.energy)}`;
+            kInfo.textContent = `Уничтожено: ${kills} / ${KILLS_TO_WIN}`;
         }
 
         // --- Классы ---
@@ -139,17 +169,16 @@
                 this.maxEnergy = ENERGY_CAPACITY;
                 this.rotation = 0;
                 this.speed = 4;
-                this.weapons = ;
+                this.weapons = []; // БЫЛО: this.weapons = ;  ← синтаксическая ошибка
                 this.selectedWeapon = 0;
-                this.lastShotTime = 0;
             }
 
-            update() {
+            update(now) {
                 // Движение
-                if (keys['w'] || keys['ArrowUp']) this.y -= this.speed;
-                if (keys['s'] || keys['ArrowDown']) this.y += this.speed;
-                if (keys['a'] || keys['ArrowLeft']) this.x -= this.speed;
-                if (keys['d'] || keys['ArrowRight']) this.x += this.speed;
+                if (keys['KeyW'] || keys['ArrowUp']) this.y -= this.speed;
+                if (keys['KeyS'] || keys['ArrowDown']) this.y += this.speed;
+                if (keys['KeyA'] || keys['ArrowLeft']) this.x -= this.speed;
+                if (keys['KeyD'] || keys['ArrowRight']) this.x += this.speed;
 
                 // Границы
                 this.x = Math.max(this.radius, Math.min(WIDTH - this.radius, this.x));
@@ -160,25 +189,38 @@
                 const dy = mouse.y - this.y;
                 this.rotation = Math.atan2(dy, dx);
 
+                const w = this.weapons[this.selectedWeapon];
+
+                // Завершение перезарядки
+                if (w.reloading && now >= w.reloadEndTime) {
+                    const take = Math.min(w.clip, w.ammo);
+                    w.clipCurrent = take;
+                    if (w.ammo !== Infinity) w.ammo -= take;
+                    w.reloading = false;
+                }
+
                 // Стрельба
-                const now = performance.now();
-                if ((keys['MouseLeft'] || keys[' ']) && gameState === 'playing') {
-                    const w = this.weapons[this.selectedWeapon];
+                if (keys['MouseLeft'] || keys['Space']) {
                     if (now - w.lastShotTime >= w.fireRate) {
-                        if (w.ammo > 0 || w.ammo === Infinity) {
+                        if (!w.reloading && w.clipCurrent > 0) {
                             if (w.energyCost === 0 || this.energy >= w.energyCost) {
-                                if (w.ammo !== Infinity) w.ammo--;
+                                w.clipCurrent--;
                                 if (w.energyCost > 0) this.energy -= w.energyCost;
                                 this.shoot(w);
                                 w.lastShotTime = now;
+                                // Магазин пуст — авто-перезарядка
+                                if (w.clipCurrent === 0 && (w.ammo === Infinity || w.ammo > 0)) {
+                                    w.reloading = true;
+                                    w.reloadEndTime = now + RELOAD_TIME;
+                                }
                             }
                         }
                     }
                 }
 
-                // Энергия
+                // Регенерация энергии
                 if (this.energy < this.maxEnergy) {
-                    this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_RECHARGE * (16 / 1000));
+                    this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_RECHARGE / 60);
                 }
             }
 
@@ -193,7 +235,7 @@
                     vy: Math.sin(angle) * speed,
                     radius: 4,
                     damage: w.damage,
-                    ttl: 600 // frames
+                    ttl: 100 // кадров
                 });
             }
 
@@ -221,6 +263,7 @@
                 else { this.x = Math.random() * WIDTH; this.y = HEIGHT + 20; }
                 this.radius = 14;
                 this.health = 60;
+                this.maxHealth = 60;
                 this.speed = 2 + Math.random() * 2;
                 this.color = '#ff3333';
             }
@@ -228,7 +271,7 @@
             update() {
                 const dx = player.x - this.x;
                 const dy = player.y - this.y;
-                const dist = Math.hypot(dx, dy);
+                const dist = Math.max(1, Math.hypot(dx, dy));
                 this.x += (dx / dist) * this.speed;
                 this.y += (dy / dist) * this.speed;
             }
@@ -238,18 +281,27 @@
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#000';
-                ctx.stroke();
+                // Полоска здоровья
+                if (this.health < this.maxHealth) {
+                    const w = this.radius * 2;
+                    const hp = Math.max(0, this.health / this.maxHealth);
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(this.x - this.radius, this.y - this.radius - 8, w, 3);
+                    ctx.fillStyle = '#ff6666';
+                    ctx.fillRect(this.x - this.radius, this.y - this.radius - 8, w * hp, 3);
+                }
             }
         }
 
         // --- Управление ---
         window.addEventListener('keydown', e => {
             keys[e.code] = true;
-            if (e.code === 'Key1') changeWeapon(0);
-            if (e.code === 'Key2') changeWeapon(1);
-            if (e.code === 'Key3') changeWeapon(2);
+            // БЫЛО: 'Key1' — такого e.code нет, цифры называются 'Digit1'
+            if (e.code === 'Digit1') changeWeapon(0);
+            if (e.code === 'Digit2') changeWeapon(1);
+            if (e.code === 'Digit3') changeWeapon(2);
             if (e.code === 'Escape') togglePause();
+            if (e.code === 'Space') e.preventDefault(); // чтобы страница не скроллилась
         });
         window.addEventListener('keyup', e => keys[e.code] = false);
         window.addEventListener('mousemove', e => {
@@ -257,10 +309,11 @@
             mouse.x = e.clientX - rect.left;
             mouse.y = e.clientY - rect.top;
         });
-        window.addEventListener('mousedown', () => {
+        window.addEventListener('mousedown', e => {
             if (gameState === 'playing') keys['MouseLeft'] = true;
         });
         window.addEventListener('mouseup', () => keys['MouseLeft'] = false);
+        window.addEventListener('blur', () => { keys = {}; keys['MouseLeft'] = false; });
 
         function changeWeapon(idx) {
             if (gameState !== 'playing' || !player || player.weapons.length === 0) return;
@@ -280,52 +333,60 @@
         }
 
         // --- Логика игры ---
-        const ENERGY_CAPACITY = 1000;
-        const ENERGY_RECHARGE = 100;
-
         function spawnEnemies() {
-            if (enemies.length < 5 + Math.floor(Date.now() / 10000)) {
+            const elapsed = Date.now() - gameStartTime;
+            const maxEnemies = Math.min(15, 5 + Math.floor(elapsed / 10000));
+            if (enemies.length < maxEnemies) {
                 enemies.push(new Enemy());
             }
         }
 
-        function update() {
+        function spawnExplosion(x, y, count) {
+            for (let k = 0; k < count; k++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    life: 1.0
+                });
+            }
+        }
+
+        function update(now) {
             if (gameState !== 'playing') return;
 
-            player.update();
+            player.update(now);
 
             // Враги
             for (let i = enemies.length - 1; i >= 0; i--) {
                 const e = enemies[i];
                 e.update();
+
                 // Столкновение с игроком
                 const dist = Math.hypot(player.x - e.x, player.y - e.y);
                 if (dist < player.radius + e.radius) {
-                    player.health -= 1;
+                    player.health -= 10;
+                    spawnExplosion(e.x, e.y, 6);
                     enemies.splice(i, 1);
                     continue;
                 }
+
                 // Столкновение с пулями
                 for (let j = bullets.length - 1; j >= 0; j--) {
                     const b = bullets[j];
                     const d = Math.hypot(b.x - e.x, b.y - e.y);
                     if (d < e.radius + b.radius) {
                         e.health -= b.damage;
+                        spawnExplosion(b.x, b.y, 3);
                         bullets.splice(j, 1);
                         break;
                     }
                 }
+
                 if (e.health <= 0) {
                     enemies.splice(i, 1);
-                    // Частицы
-                    for (let k = 0; k < 8; k++) {
-                        particles.push({
-                            x: e.x, y: e.y,
-                            vx: (Math.random() - 0.5) * 6,
-                            vy: (Math.random() - 0.5) * 6,
-                            life: 1.0
-                        });
-                    }
+                    spawnExplosion(e.x, e.y, 10);
+                    kills++;
                 }
             }
 
@@ -335,7 +396,7 @@
                 b.x += b.vx;
                 b.y += b.vy;
                 b.ttl--;
-                if (b.x < 0 || b.x > WIDTH || b.y < 0 || b.y > HEIGHT || b.ttl <= 0) {
+                if (b.x < -20 || b.x > WIDTH + 20 || b.y < -20 || b.y > HEIGHT + 20 || b.ttl <= 0) {
                     bullets.splice(i, 1);
                 }
             }
@@ -351,9 +412,19 @@
 
             spawnEnemies();
 
-            if (player.health <= 0) {
-                gameState = 'victory'; // для простоты считаем концом
+            // Условия конца игры
+            if (kills >= KILLS_TO_WIN) {
+                document.getElementById('victoryStats').textContent =
+                    `Уничтожено врагов: ${kills}. Время: ${Math.floor((Date.now() - gameStartTime) / 1000)} с.`;
+                gameState = 'victory';
                 victoryScreen.classList.remove('hidden');
+            } else if (player.health <= 0) {
+                // БЫЛО: при смерти показывался экран «ПОБЕДА!» — добавлен отдельный экран поражения
+                spawnExplosion(player.x, player.y, 20);
+                document.getElementById('defeatStats').textContent =
+                    `Уничтожено врагов: ${kills} из ${KILLS_TO_WIN}.`;
+                gameState = 'defeat';
+                defeatScreen.classList.remove('hidden');
             }
         }
 
@@ -361,16 +432,15 @@
             ctx.fillStyle = '#000310';
             ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-            // Звёзды
+            // Звёзды: генерируются один раз, а не дёргаются каждый кадр
             ctx.fillStyle = '#fff';
-            for (let i = 0; i < 50; i++) {
-                const sx = Math.random() * WIDTH;
-                const sy = Math.random() * HEIGHT;
-                const sz = Math.random() * 1.5;
-                ctx.fillRect(sx, sy, sz, sz);
+            for (const s of stars) {
+                ctx.globalAlpha = s.brightness;
+                ctx.fillRect(s.x, s.y, s.size, s.size);
             }
+            ctx.globalAlpha = 1.0;
 
-            if (gameState === 'playing') {
+            if (gameState === 'playing' || gameState === 'paused') {
                 player.draw();
                 enemies.forEach(e => e.draw());
                 bullets.forEach(b => {
@@ -380,7 +450,7 @@
                     ctx.fill();
                 });
                 particles.forEach(p => {
-                    ctx.globalAlpha = p.life;
+                    ctx.globalAlpha = Math.max(0, p.life);
                     ctx.fillStyle = '#ffaa00';
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
@@ -392,10 +462,21 @@
             updateUI();
         }
 
+        // Звёздное поле — статичное, создаётся один раз
+        const stars = [];
+        for (let i = 0; i < 80; i++) {
+            stars.push({
+                x: Math.random() * WIDTH,
+                y: Math.random() * HEIGHT,
+                size: Math.random() * 1.5 + 0.5,
+                brightness: 0.3 + Math.random() * 0.7
+            });
+        }
+
         function loop(timestamp) {
-            const dt = timestamp - lastTime;
+            const dt = Math.min(100, timestamp - lastTime);
             lastTime = timestamp;
-            update();
+            update(lastTime);
             draw();
             requestAnimationFrame(loop);
         }
@@ -406,7 +487,8 @@
             WEAPONS_DATA.forEach((w, idx) => {
                 const div = document.createElement('div');
                 div.className = 'weapon-card';
-                div.textContent = w.name;
+                const ammoText = w.ammo === Infinity ? '∞' : w.ammo;
+                div.innerHTML = `<b>${w.name}</b><br><small>Урон ${w.damage} | ${ammoText} патр.</small>`;
                 div.onclick = () => toggleWeaponSelection(idx);
                 weaponsGrid.appendChild(div);
             });
@@ -429,49 +511,60 @@
             gameState = 'playing';
             menuScreen.classList.add('hidden');
             player = new Player();
-            player.weapons = selectedWeaponsIndices.map(i => {
-                const w = { ...WEAPONS_DATA[i] };
-                w.ammo = w.ammo;
-                w.lastShotTime = 0;
-                return w;
-            });
+            // Копии оружия с состоянием магазина и перезарядки
+            player.weapons = selectedWeaponsIndices.map(i => ({
+                ...WEAPONS_DATA[i],
+                clipCurrent: WEAPONS_DATA[i].clip,
+                reloading: false,
+                reloadEndTime: 0,
+                lastShotTime: 0
+            }));
+            // Если ничего не выбрано — даём лазер, а не «ломаемся»
             if (player.weapons.length === 0) {
-                player.weapons = [{...WEAPONS_DATA, ammo: WEAPONS_DATA.ammo, lastShotTime: 0}];
+                player.weapons = [{
+                    ...WEAPONS_DATA[0],
+                    clipCurrent: WEAPONS_DATA[0].clip,
+                    reloading: false,
+                    reloadEndTime: 0,
+                    lastShotTime: 0
+                }];
             }
             enemies.length = 0;
             bullets.length = 0;
             particles.length = 0;
+            kills = 0;
+            gameStartTime = Date.now();
             lastTime = performance.now();
-            requestAnimationFrame(loop);
         }
 
         function resetGame() {
             victoryScreen.classList.add('hidden');
+            defeatScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
             menuScreen.classList.remove('hidden');
-            selectedWeaponsIndices = ;
+            selectedWeaponsIndices = [];
+            gameState = 'menu';
             renderWeaponsGrid();
         }
 
         // Инициализация
         renderWeaponsGrid();
+        requestAnimationFrame(loop); // цикл запускается один раз, а не на каждую игру
 
         startButton.onclick = () => {
-            if (selectedWeaponsIndices.length > 0) startGame();
+            if (selectedWeaponsIndices.length > 0) {
+                startGame();
+            } else {
+                document.getElementById('menuHint').textContent = 'Выберите хотя бы одно оружие!';
+            }
         };
         resumeButton.onclick = () => {
             gameState = 'playing';
             pauseScreen.classList.add('hidden');
         };
-        toMenuButton.onclick = () => {
-            gameState = 'menu';
-            menuScreen.classList.remove('hidden');
-            pauseScreen.classList.add('hidden');
-            resetGame();
-        };
-        retryButton.onclick = () => {
-            resetGame();
-        };
-
+        toMenuButton.onclick = resetGame;
+        retryButton.onclick = resetGame;
+        defeatRetryButton.onclick = resetGame;
     </script>
 </body>
 </html>
