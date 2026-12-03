@@ -6,7 +6,14 @@
         * { margin: 0; padding: 0; }
         canvas { display: block; }
         body { background: #000; color: #fff; }
-        #ui { position: absolute; top: 10px; left: 10px; color: white; }
+        #ui { 
+            position: absolute; 
+            top: 10px; 
+            left: 10px; 
+            color: white; 
+            font-family: monospace;
+            user-select: none;
+        }
     </style>
 </head>
 <body>
@@ -121,3 +128,6 @@
                 this.x = WIDTH / 2;
                 this.y = HEIGHT / 2;
                 this.health = 100;
+                this.energy = ENERGY_CAPACITY;
+                this.selectedWeapon = 0;
+                this.velocity
