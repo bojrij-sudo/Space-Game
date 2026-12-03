@@ -1,570 +1,880 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Космическая битва</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #000; color: #fff; font-family: monospace; overflow: hidden; }
-        canvas { display: block; }
-        #ui {
-            position: absolute; top: 10px; left: 10px;
-            color: #fff; user-select: none;
-        }
-        .menu-screen, .pause-screen, .victory-screen, .defeat-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.85);
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            text-align: center;
-        }
-        .hidden { display: none !important; }
-        button {
-            margin: 10px; padding: 12px 24px;
-            background: #222; color: #fff; border: 1px solid #555;
-            cursor: pointer; font-family: monospace;
-        }
-        button:hover { background: #444; }
-        .weapons-grid {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-            max-width: 600px; width: 100%; margin: 16px 0;
-        }
-        .weapon-card {
-            border: 1px solid #444; padding: 8px;
-            cursor: pointer; background: #111;
-        }
-        .weapon-card.selected { background: #0077ff; border-color: #0077ff; }
-        .weapon-card small { color: #aaa; }
-    </style>
+<meta charset="utf-8">
+<title>Космическая битва: Эволюция</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; color: #fff; font-family: monospace; overflow: hidden; }
+    canvas { display: block; }
+    #hud { position: absolute; top: 10px; left: 10px; user-select: none; width: 260px; }
+    #hud .bar { width: 220px; height: 12px; background: #333; border: 1px solid #fff; margin-bottom: 4px; }
+    #hud .txt { font-size: 13px; margin-bottom: 2px; }
+    #objective { color: #ffcc44; font-size: 13px; margin-top: 6px; max-width: 260px; }
+    #miniMap { position: absolute; top: 10px; right: 10px; border: 1px solid #0077ff; background: rgba(0,0,20,.7); }
+    .screen {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,.88);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; overflow-y: auto; padding: 20px;
+    }
+    .hidden { display: none !important; }
+    button { margin: 6px; padding: 10px 20px; background: #222; color: #fff; border: 1px solid #555; cursor: pointer; font-family: monospace; }
+    button:hover { background: #444; }
+    .cols { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+    .panel { background: rgba(20,20,40,.6); border: 1px solid #335; padding: 10px; max-height: 380px; overflow-y: auto; }
+    .panel h3 { margin-bottom: 8px; color: #66ccff; }
+    .mission-item, .class-card, .weapon-card {
+        border: 1px solid #444; padding: 6px 8px; margin: 4px 0; cursor: pointer;
+        background: #111; font-size: 12px; text-align: left;
+    }
+    .mission-item.selected, .class-card.selected, .weapon-card.selected { background: #0077ff; border-color: #0077ff; }
+    .locked { opacity: .4; cursor: default; }
+    #menuHint { color: #ff6666; font-size: 13px; min-height: 16px; margin: 8px; }
+    #controls { color: #888; font-size: 12px; margin-top: 12px; line-height: 1.5; }
+    #msg { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #ffcc44; font-size: 16px; text-shadow: 0 0 8px #000; }
+</style>
 </head>
 <body>
-    <div id="ui">
-        <div id="healthBar" style="width:200px;height:12px;background:#333;border:1px solid #fff;margin-bottom:4px;"></div>
-        <div id="energyBar" style="width:200px;height:12px;background:#333;border:1px solid #fff;margin-bottom:4px;"></div>
-        <div id="weaponInfo" style="font-size:14px;"></div>
-        <div id="killsInfo" style="font-size:14px;color:#ffcc00;"></div>
+    <div id="hud">
+        <div class="bar" id="healthBar"></div>
+        <div class="bar" id="energyBar"></div>
+        <div class="txt" id="weaponInfo"></div>
+        <div class="txt" id="thrustInfo"></div>
+        <div class="txt" id="fleetInfo"></div>
+        <div id="objective"></div>
     </div>
+    <canvas id="miniMap" width="180" height="180"></canvas>
+    <div id="msg"></div>
 
-    <canvas id="game" width="800" height="600"></canvas>
+    <canvas id="game" width="1200" height="800"></canvas>
 
     <!-- Меню -->
-    <div id="menuScreen" class="menu-screen">
-        <h2>КОСМИЧЕСКАЯ БИТВА</h2>
-        <p>Выберите до 3 видов оружия:</p>
-        <div id="weaponsGrid" class="weapons-grid"></div>
-        <p id="menuHint" style="color:#ff6666;font-size:12px;min-height:16px;"></p>
+    <div id="menuScreen" class="screen">
+        <h1 style="margin-bottom:4px;">КОСМИЧЕСКАЯ БИТВА: ЭВОЛЮЦИЯ</h1>
+        <div id="menuStats" style="color:#66ccff;margin-bottom:10px;"></div>
+        <div class="cols">
+            <div class="panel"><h3>Кампания</h3><div id="missionList"></div></div>
+            <div class="panel"><h3>Класс корабля</h3><div id="classGrid"></div></div>
+            <div class="panel"><h3>Оружие (до 3)</h3><div id="weaponGrid"></div></div>
+        </div>
+        <div id="menuHint"></div>
         <button id="startButton">В БОЙ</button>
-        <div style="margin-top:20px;color:#888;font-size:12px;">
-            WASD — движение<br>
-            Мышь — прицел<br>
-            ЛКМ — огонь<br>
-            1/2/3 — смена оружия<br>
-            Esc — пауза
+        <div id="controls">
+            WASD — движение · Мышь — прицел · ЛКМ/Пробел — огонь<br>
+            1/2/3 — оружие · Q — режим тяги · E — пересесть на корабль союзника (рядом) · Esc — пауза
         </div>
     </div>
 
     <!-- Пауза -->
-    <div id="pauseScreen" class="pause-screen hidden">
+    <div id="pauseScreen" class="screen hidden">
         <h2>ПАУЗА</h2>
         <button id="resumeButton">Продолжить</button>
         <button id="toMenuButton">В меню</button>
     </div>
 
-    <!-- Победа -->
-    <div id="victoryScreen" class="victory-screen hidden">
-        <h2>ПОБЕДА!</h2>
-        <p id="victoryStats"></p>
-        <button id="retryButton">В меню</button>
+    <!-- Финал -->
+    <div id="endScreen" class="screen hidden">
+        <h2 id="endTitle"></h2>
+        <p id="endStats" style="margin:10px;"></p>
+        <button id="endMenuButton">В меню</button>
     </div>
 
-    <!-- Поражение -->
-    <div id="defeatScreen" class="defeat-screen hidden">
-        <h2 style="color:#ff3333;">КОРАБЛЬ УНИЧТОЖЕН</h2>
-        <p id="defeatStats"></p>
-        <button id="defeatRetryButton">В меню</button>
-    </div>
+<script>
+'use strict';
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const mini = document.getElementById('miniMap');
+const mctx = mini.getContext('2d');
+const W = canvas.width, H = canvas.height;
 
-    <script>
-        const canvas = document.getElementById('game');
-        const ctx = canvas.getContext('2d');
-        const menuScreen = document.getElementById('menuScreen');
-        const pauseScreen = document.getElementById('pauseScreen');
-        const victoryScreen = document.getElementById('victoryScreen');
-        const defeatScreen = document.getElementById('defeatScreen');
-        const weaponsGrid = document.getElementById('weaponsGrid');
-        const startButton = document.getElementById('startButton');
-        const resumeButton = document.getElementById('resumeButton');
-        const toMenuButton = document.getElementById('toMenuButton');
-        const retryButton = document.getElementById('retryButton');
-        const defeatRetryButton = document.getElementById('defeatRetryButton');
+const ENERGY_CAP = 1000, ENERGY_REGEN = 100, RELOAD = 1500;
+const THRUST = [
+    { name: 'МИН (20/с)',  cost: 20, mul: 0.60 },
+    { name: 'СРЕД (40/с)', cost: 40, mul: 1.00 },
+    { name: 'МАКС (80/с)', cost: 80, mul: 1.35 }
+];
 
-        const WIDTH = 800;
-        const HEIGHT = 600;
+// ===== Классы кораблей =====
+const CLASSES = {
+    scout:       { name: 'Разведчик',      hp: 60,  speed: 5.0, radius: 8,  color: '#66ff66', unlock: 1 },
+    fighter:     { name: 'Истребитель',    hp: 80,  speed: 4.0, radius: 9,  color: '#66ccff', unlock: 1 },
+    interceptor: { name: 'Перехватчик',    hp: 90,  speed: 4.6, radius: 9,  color: '#66ffff', unlock: 2 },
+    assault:     { name: 'Штурмовик',      hp: 130, speed: 3.2, radius: 10, color: '#ffcc44', unlock: 3 },
+    bomber:      { name: 'Бомбардировщик', hp: 100, speed: 2.6, radius: 10, color: '#ff88cc', unlock: 4 },
+    corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 5 },
+    frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 6 },
+    cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 7 },
+    carrier:     { name: 'Носитель',       hp: 450, speed: 1.2, radius: 26, color: '#aa66ff', unlock: 8, drone: true }
+};
 
-        // Константы вынесены наверх — раньше Player обращался к ним до объявления
-        const ENERGY_CAPACITY = 1000;
-        const ENERGY_RECHARGE = 100; // ед. энергии в секунду
-        const RELOAD_TIME = 1500;    // мс на перезарядку магазина
-        const KILLS_TO_WIN = 15;     // сколько врагов нужно уничтожить для победы
+// ===== Оружие (по ТЗ) =====
+const WEAPONS = [
+    { id:'laser',   name:'Лазер',           damage:30,  clip:12,  ammo:72,   energy:50,  rate:200,  speed:18 },
+    { id:'impulse', name:'Импульсные пушки',damage:25,  clip:40,  ammo:240,  energy:20,  rate:200,  speed:15 },
+    { id:'plasma',  name:'Плазмопушка',     damage:35,  clip:30,  ammo:180,  energy:35,  rate:300,  speed:11 },
+    { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:48,   energy:40,  rate:400,  speed:19, ttl:30 },
+    { id:'rail',    name:'Рельсотрон',      damage:60,  clip:10,  ammo:60,   energy:100, rate:250,  speed:24, pierce:2 },
+    { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:8,    energy:200, rate:1000, speed:8,  splash:80 },
+    { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:30,   energy:300, rate:1500, speed:8,  splash:100, count:3 },
+    { id:'turbo',   name:'Турбулазер',      damage:35,  clip:120, ammo:1200, energy:40,  rate:150,  speed:20, overheat:20 },
+    { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity, energy:500, rate:2000, speed:14, splash:150, cruiserOnly:true },
+    { id:'torpedo', name:'Стелс-торпеда',   damage:200, clip:1,   ammo:4,    energy:150, rate:1200, speed:10, stealth:true }
+];
 
-        const WEAPONS_DATA = [
-            { name: 'Лазер',           damage: 30,  ammo: 72,   clip: 12,  energyCost: 50,  fireRate: 200 },
-            { name: 'Импульсные пушки', damage: 25, ammo: 240,  clip: 40,  energyCost: 20,  fireRate: 200 },
-            { name: 'Плазмопушка',     damage: 35,  ammo: 180,  clip: 30,  energyCost: 35,  fireRate: 300 },
-            { name: 'Пучок плазмы',    damage: 100, ammo: 48,   clip: 8,   energyCost: 40,  fireRate: 400 },
-            { name: 'Рельсотрон',      damage: 60,  ammo: 60,   clip: 10,  energyCost: 0,   fireRate: 250 },
-            { name: 'Ракеты',          damage: 150, ammo: 8,    clip: 1,   energyCost: 0,   fireRate: 1000 },
-            { name: 'Ракетный залп',   damage: 250, ammo: 30,   clip: 5,   energyCost: 0,   fireRate: 1500 },
-            { name: 'Турбулазер',      damage: 35,  ammo: 1200, clip: 120, energyCost: 40,  fireRate: 150 },
-            { name: 'ЭМИ-орудие',      damage: 300, ammo: Infinity, clip: 1, energyCost: 500, fireRate: 2000 },
-            { name: 'Стелс-торпеда',   damage: 200, ammo: 4,    clip: 1,   energyCost: 0,   fireRate: 1200 }
-        ];
+// ===== Миссии =====
+const MISSIONS = [
+    { name:'1. Первый контакт',     obj:'destroyAll', w:2400,h:1800, ast:15, allies:['fighter','scout'],
+      queue:[{t:2,list:['scout','scout','fighter']},{t:25,list:['fighter','fighter']}], trick:8, xp:40,
+      desc:'Патруль. Уничтожьте всех врагов.' },
+    { name:'2. Спасение конвоя',    obj:'protect', w:2800,h:2000, ast:8, allies:['interceptor','corvette'], convoys:3,
+      queue:[{t:4,list:['fighter','fighter']},{t:22,list:['assault','fighter']},{t:42,list:['bomber','fighter']},{t:62,list:['assault','assault','fighter']}], trick:12, xp:60,
+      desc:'Эскортируйте 3 транспорта до точки. Не потеряйте ни одного.' },
+    { name:'3. Засада в астероидах', obj:'destroyAll', w:2600,h:2000, ast:55, allies:['fighter','interceptor'],
+      queue:[{t:3,list:['assault','assault','fighter','scout']},{t:30,list:['corvette','fighter']},{t:50,list:['assault','fighter','fighter']}], trick:10, xp:60,
+      desc:'Враги прячутся среди камней. Зачистите сектор.' },
+    { name:'4. Прорыв блокады',     obj:'breakthrough', w:3200,h:2200, ast:20, allies:['corvette','fighter','fighter'],
+      queue:[{t:2,list:['fighter','fighter','interceptor']},{t:25,list:['corvette','fighter']},{t:45,list:['assault','assault','fighter']},{t:65,list:['corvette','fighter','fighter']}], trick:0, xp:80,
+      desc:'Продержитесь под огнём и дойдите до варп-портала на краю карты.' },
+    { name:'5. Убить флагман',      obj:'killTarget', w:3000,h:2200, ast:18, allies:['frigate','fighter','interceptor'],
+      queue:[{t:3,list:['fighter','fighter','assault']},{t:35,list:['corvette','fighter']}], trick:14, xp:90,
+      desc:'Флагман врага под охраной эскорта. Целься в крупную цель.' },
+    { name:'6. Туманность',         obj:'destroyAll', w:2400,h:1800, ast:10, fog:true, allies:['scout','fighter'],
+      queue:[{t:2,list:['fighter','assault']},{t:20,list:['interceptor','fighter']},{t:40,list:['corvette','fighter']}], trick:10, xp:80,
+      desc:'Видимость ограничена. Ориентируйтесь по радару — враги уже рядом.' },
+    { name:'7. Эвакуация',          obj:'survive', survive:240, w:2800,h:2000, ast:12, allies:['corvette','frigate','fighter'],
+      queue:[{t:5,list:['fighter','fighter','assault']},{t:40,list:['bomber','fighter','fighter']},{t:80,list:['corvette','assault']},{t:120,list:['fighter','fighter','interceptor','fighter']},{t:170,list:['corvette','bomber']}], trick:0, xp:100,
+      desc:'Продержитесь 4 минуты, пока свои грузятся на станцию.' },
+    { name:'8. Диверсия',           obj:'sabotage', w:2600,h:2000, ast:25, allies:['scout','interceptor'], relays:3,
+      queue:[{t:10,list:['fighter','fighter']}], trick:0, xp:90,
+      desc:'Уничтожьте 3 ретранслятора. Враги приходят на шум.' },
+    { name:'9. Орбитальная осада',  obj:'capture', w:3000,h:2200, ast:10, allies:['corvette','fighter'], stations:3,
+      queue:[{t:8,list:['fighter','fighter']},{t:35,list:['assault','assault']},{t:60,list:['corvette','fighter']},{t:90,list:['bomber','fighter','fighter']}], trick:0, xp:100,
+      desc:'Захватите 3 станции: держитесь рядом с каждой. Ожидайте контратаки.' },
+    { name:'10. Финал: битва за верфь', obj:'destroyAll', w:3600,h:2600, ast:25, allies:['cruiser','frigate','corvette','fighter','fighter'],
+      queue:[{t:3,list:['carrier','cruiser','fighter','fighter','fighter']},{t:40,list:['corvette','assault','fighter']},{t:75,list:['cruiser','fighter','fighter']}], trick:12, xp:200,
+      desc:'Флот врага: носитель с дронами и два крейсера. Последний бой.' }
+];
 
-        let gameState = 'menu'; // 'menu', 'playing', 'paused', 'victory', 'defeat'
-        let lastTime = 0;
-        let gameStartTime = 0;
-        let kills = 0;
-        let keys = {};
-        let mouse = { x: WIDTH / 2, y: HEIGHT / 2 };
-        let player = null;
-        let enemies = [];      // БЫЛО: let enemies = ;  ← синтаксическая ошибка
-        let bullets = [];      // БЫЛО: let bullets = ;
-        let particles = [];    // БЫЛО: let particles = ;
-        let selectedWeaponsIndices = []; // БЫЛО: let selectedWeaponsIndices = ;
+// ===== Прогресс =====
+let progress;
+try { progress = JSON.parse(localStorage.getItem('sb_evo')) || null; } catch(e) { progress = null; }
+if (!progress) progress = { xp: 0, completed: [] };
+progress.level = 1 + Math.floor(progress.xp / 150);
+function saveProgress() { localStorage.setItem('sb_evo', JSON.stringify(progress)); }
 
-        // --- UI ---
-        function updateUI() {
-            const hBar = document.getElementById('healthBar');
-            const eBar = document.getElementById('energyBar');
-            const wInfo = document.getElementById('weaponInfo');
-            const kInfo = document.getElementById('killsInfo');
-            if (!player || gameState !== 'playing') return;
+// ===== Состояние =====
+let gameState = 'menu';
+let mission = null;
+let world = null;
+let player = null;
+let cam = { x: 0, y: 0 };
+let mouse = { x: W/2, y: H/2 };
+let keys = {};
+let lastTime = 0;
+let kills = 0, missionStartTime = 0;
+let selMission = 0, selClass = 'fighter', selWeapons = ['laser', 'impulse', 'plasma'];
 
-            const hpPercent = Math.max(0, Math.min(100, player.health / player.maxHealth * 100));
-            hBar.style.background = `linear-gradient(90deg, #ff3333 ${hpPercent}%, #333 ${hpPercent}%)`;
+// ===== Утилиты =====
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const rand = (a, b) => a + Math.random() * (b - a);
+function nearestOf(src, list) {
+    let best = null, bd = 1e9;
+    for (const t of list) { const d = dist(src, t); if (d < bd) { bd = d; best = t; } }
+    return { target: best, dist: bd };
+}
+function edgePoint() {
+    const side = Math.random() * 4;
+    if (side < 1) return { x: -30, y: rand(0, world.h) };
+    if (side < 2) return { x: world.w + 30, y: rand(0, world.h) };
+    if (side < 3) return { x: rand(0, world.w), y: -30 };
+    return { x: rand(0, world.w), y: world.h + 30 };
+}
+function explosion(x, y, n, color) {
+    for (let i = 0; i < n; i++) world.particles.push({
+        x, y, vx: rand(-3, 3), vy: rand(-3, 3), life: 1, color: color || '#ffaa00'
+    });
+}
+function showMsg(text) {
+    const el = document.getElementById('msg');
+    el.textContent = text;
+    el.style.opacity = 1;
+    setTimeout(() => el.style.opacity = 0, 2500);
+}
 
-            const enPercent = Math.max(0, Math.min(100, player.energy / ENERGY_CAPACITY * 100));
-            eBar.style.background = `linear-gradient(90deg, #33ccff ${enPercent}%, #333 ${enPercent}%)`;
+// ===== Фабрики =====
+function makeShip(clsKey, faction, x, y) {
+    const c = CLASSES[clsKey];
+    return {
+        cls: clsKey, faction, x, y,
+        hp: c.hp, maxHp: c.hp, speed: c.speed, radius: c.radius, color: c.color,
+        rot: Math.random() * 6.28, cd: rand(0, 800),
+        dmg: 12 + c.radius, fireRate: 600 + Math.random() * 300,
+        drones: 0, droneCd: 10000, isFlagship: false
+    };
+}
+function makePlayer(clsKey, x, y) {
+    const s = makeShip(clsKey, 'player', x, y);
+    s.energy = ENERGY_CAP;
+    s.thrust = 1;
+    s.selectedWeapon = 0;
+    s.weapons = selWeapons.map(id => {
+        const w = WEAPONS.find(v => v.id === id);
+        return { ...w, clipCurrent: w.clip, ammo: w.ammo, reloading: false, reloadEnd: 0, lastShot: 0, heat: 0 };
+    });
+    return s;
+}
+function fireProjectile(x, y, rot, spec, faction) {
+    const b = {
+        x, y,
+        vx: Math.cos(rot) * spec.speed,
+        vy: Math.sin(rot) * spec.speed,
+        r: 3 + (spec.splash ? 2 : 0),
+        damage: spec.damage, faction,
+        ttl: spec.ttl || 90,
+        splash: spec.splash || 0,
+        pierce: spec.pierce || 0,
+        stealth: !!spec.stealth
+    };
+    world.bullets.push(b);
+}
 
-            const w = player.weapons[player.selectedWeapon];
-            let ammoText;
-            if (w.reloading) {
-                ammoText = 'ПЕРЕЗАРЯДКА...';
-            } else if (w.ammo === Infinity) {
-                ammoText = '∞';
-            } else {
-                ammoText = `${w.clipCurrent}/${w.clip} (всего ${w.ammo})`;
-            }
-            wInfo.textContent = `${w.name} | Урон: ${w.damage} | Патроны: ${ammoText} | Энергия: ${Math.floor(player.energy)}`;
-            kInfo.textContent = `Уничтожено: ${kills} / ${KILLS_TO_WIN}`;
-        }
-
-        // --- Классы ---
-        class Player {
-            constructor() {
-                this.x = WIDTH / 2;
-                this.y = HEIGHT / 2;
-                this.radius = 12;
-                this.health = 100;
-                this.maxHealth = 100;
-                this.energy = ENERGY_CAPACITY;
-                this.maxEnergy = ENERGY_CAPACITY;
-                this.rotation = 0;
-                this.speed = 4;
-                this.weapons = []; // БЫЛО: this.weapons = ;  ← синтаксическая ошибка
-                this.selectedWeapon = 0;
-            }
-
-            update(now) {
-                // Движение
-                if (keys['KeyW'] || keys['ArrowUp']) this.y -= this.speed;
-                if (keys['KeyS'] || keys['ArrowDown']) this.y += this.speed;
-                if (keys['KeyA'] || keys['ArrowLeft']) this.x -= this.speed;
-                if (keys['KeyD'] || keys['ArrowRight']) this.x += this.speed;
-
-                // Границы
-                this.x = Math.max(this.radius, Math.min(WIDTH - this.radius, this.x));
-                this.y = Math.max(this.radius, Math.min(HEIGHT - this.radius, this.y));
-
-                // Поворот к мыши
-                const dx = mouse.x - this.x;
-                const dy = mouse.y - this.y;
-                this.rotation = Math.atan2(dy, dx);
-
-                const w = this.weapons[this.selectedWeapon];
-
-                // Завершение перезарядки
-                if (w.reloading && now >= w.reloadEndTime) {
-                    const take = Math.min(w.clip, w.ammo);
-                    w.clipCurrent = take;
-                    if (w.ammo !== Infinity) w.ammo -= take;
-                    w.reloading = false;
-                }
-
-                // Стрельба
-                if (keys['MouseLeft'] || keys['Space']) {
-                    if (now - w.lastShotTime >= w.fireRate) {
-                        if (!w.reloading && w.clipCurrent > 0) {
-                            if (w.energyCost === 0 || this.energy >= w.energyCost) {
-                                w.clipCurrent--;
-                                if (w.energyCost > 0) this.energy -= w.energyCost;
-                                this.shoot(w);
-                                w.lastShotTime = now;
-                                // Магазин пуст — авто-перезарядка
-                                if (w.clipCurrent === 0 && (w.ammo === Infinity || w.ammo > 0)) {
-                                    w.reloading = true;
-                                    w.reloadEndTime = now + RELOAD_TIME;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Регенерация энергии
-                if (this.energy < this.maxEnergy) {
-                    this.energy = Math.min(this.maxEnergy, this.energy + ENERGY_RECHARGE / 60);
-                }
-            }
-
-            shoot(w) {
-                const angle = this.rotation;
-                const speed = 12;
-                const bx = this.x + Math.cos(angle) * (this.radius + 5);
-                const by = this.y + Math.sin(angle) * (this.radius + 5);
-                bullets.push({
-                    x: bx, y: by,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    radius: 4,
-                    damage: w.damage,
-                    ttl: 100 // кадров
-                });
-            }
-
-            draw() {
-                ctx.save();
-                ctx.translate(this.x, this.y);
-                ctx.rotate(this.rotation);
-                ctx.fillStyle = '#00ffff';
-                ctx.beginPath();
-                ctx.moveTo(14, 0);
-                ctx.lineTo(-8, -8);
-                ctx.lineTo(-4, 0);
-                ctx.lineTo(-8, 8);
-                ctx.fill();
-                ctx.restore();
-            }
-        }
-
-        class Enemy {
-            constructor() {
-                const side = Math.random() * 4;
-                if (side < 1) { this.x = -20; this.y = Math.random() * HEIGHT; }
-                else if (side < 2) { this.x = WIDTH + 20; this.y = Math.random() * HEIGHT; }
-                else if (side < 3) { this.x = Math.random() * WIDTH; this.y = -20; }
-                else { this.x = Math.random() * WIDTH; this.y = HEIGHT + 20; }
-                this.radius = 14;
-                this.health = 60;
-                this.maxHealth = 60;
-                this.speed = 2 + Math.random() * 2;
-                this.color = '#ff3333';
-            }
-
-            update() {
-                const dx = player.x - this.x;
-                const dy = player.y - this.y;
-                const dist = Math.max(1, Math.hypot(dx, dy));
-                this.x += (dx / dist) * this.speed;
-                this.y += (dy / dist) * this.speed;
-            }
-
-            draw() {
-                ctx.fillStyle = this.color;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-                ctx.fill();
-                // Полоска здоровья
-                if (this.health < this.maxHealth) {
-                    const w = this.radius * 2;
-                    const hp = Math.max(0, this.health / this.maxHealth);
-                    ctx.fillStyle = '#333';
-                    ctx.fillRect(this.x - this.radius, this.y - this.radius - 8, w, 3);
-                    ctx.fillStyle = '#ff6666';
-                    ctx.fillRect(this.x - this.radius, this.y - this.radius - 8, w * hp, 3);
-                }
-            }
-        }
-
-        // --- Управление ---
-        window.addEventListener('keydown', e => {
-            keys[e.code] = true;
-            // БЫЛО: 'Key1' — такого e.code нет, цифры называются 'Digit1'
-            if (e.code === 'Digit1') changeWeapon(0);
-            if (e.code === 'Digit2') changeWeapon(1);
-            if (e.code === 'Digit3') changeWeapon(2);
-            if (e.code === 'Escape') togglePause();
-            if (e.code === 'Space') e.preventDefault(); // чтобы страница не скроллилась
-        });
-        window.addEventListener('keyup', e => keys[e.code] = false);
-        window.addEventListener('mousemove', e => {
-            const rect = canvas.getBoundingClientRect();
-            mouse.x = e.clientX - rect.left;
-            mouse.y = e.clientY - rect.top;
-        });
-        window.addEventListener('mousedown', e => {
-            if (gameState === 'playing') keys['MouseLeft'] = true;
-        });
-        window.addEventListener('mouseup', () => keys['MouseLeft'] = false);
-        window.addEventListener('blur', () => { keys = {}; keys['MouseLeft'] = false; });
-
-        function changeWeapon(idx) {
-            if (gameState !== 'playing' || !player || player.weapons.length === 0) return;
-            if (idx >= 0 && idx < player.weapons.length) {
-                player.selectedWeapon = idx;
-            }
-        }
-
-        function togglePause() {
-            if (gameState === 'playing') {
-                gameState = 'paused';
-                pauseScreen.classList.remove('hidden');
-            } else if (gameState === 'paused') {
-                gameState = 'playing';
-                pauseScreen.classList.add('hidden');
-            }
-        }
-
-        // --- Логика игры ---
-        function spawnEnemies() {
-            const elapsed = Date.now() - gameStartTime;
-            const maxEnemies = Math.min(15, 5 + Math.floor(elapsed / 10000));
-            if (enemies.length < maxEnemies) {
-                enemies.push(new Enemy());
-            }
-        }
-
-        function spawnExplosion(x, y, count) {
-            for (let k = 0; k < count; k++) {
-                particles.push({
-                    x, y,
-                    vx: (Math.random() - 0.5) * 6,
-                    vy: (Math.random() - 0.5) * 6,
-                    life: 1.0
-                });
-            }
-        }
-
-        function update(now) {
-            if (gameState !== 'playing') return;
-
-            player.update(now);
-
-            // Враги
-            for (let i = enemies.length - 1; i >= 0; i--) {
-                const e = enemies[i];
-                e.update();
-
-                // Столкновение с игроком
-                const dist = Math.hypot(player.x - e.x, player.y - e.y);
-                if (dist < player.radius + e.radius) {
-                    player.health -= 10;
-                    spawnExplosion(e.x, e.y, 6);
-                    enemies.splice(i, 1);
-                    continue;
-                }
-
-                // Столкновение с пулями
-                for (let j = bullets.length - 1; j >= 0; j--) {
-                    const b = bullets[j];
-                    const d = Math.hypot(b.x - e.x, b.y - e.y);
-                    if (d < e.radius + b.radius) {
-                        e.health -= b.damage;
-                        spawnExplosion(b.x, b.y, 3);
-                        bullets.splice(j, 1);
-                        break;
-                    }
-                }
-
-                if (e.health <= 0) {
-                    enemies.splice(i, 1);
-                    spawnExplosion(e.x, e.y, 10);
-                    kills++;
-                }
-            }
-
-            // Пули
-            for (let i = bullets.length - 1; i >= 0; i--) {
-                const b = bullets[i];
-                b.x += b.vx;
-                b.y += b.vy;
-                b.ttl--;
-                if (b.x < -20 || b.x > WIDTH + 20 || b.y < -20 || b.y > HEIGHT + 20 || b.ttl <= 0) {
-                    bullets.splice(i, 1);
-                }
-            }
-
-            // Частицы
-            for (let i = particles.length - 1; i >= 0; i--) {
-                const p = particles[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.life -= 0.05;
-                if (p.life <= 0) particles.splice(i, 1);
-            }
-
-            spawnEnemies();
-
-            // Условия конца игры
-            if (kills >= KILLS_TO_WIN) {
-                document.getElementById('victoryStats').textContent =
-                    `Уничтожено врагов: ${kills}. Время: ${Math.floor((Date.now() - gameStartTime) / 1000)} с.`;
-                gameState = 'victory';
-                victoryScreen.classList.remove('hidden');
-            } else if (player.health <= 0) {
-                // БЫЛО: при смерти показывался экран «ПОБЕДА!» — добавлен отдельный экран поражения
-                spawnExplosion(player.x, player.y, 20);
-                document.getElementById('defeatStats').textContent =
-                    `Уничтожено врагов: ${kills} из ${KILLS_TO_WIN}.`;
-                gameState = 'defeat';
-                defeatScreen.classList.remove('hidden');
-            }
-        }
-
-        function draw() {
-            ctx.fillStyle = '#000310';
-            ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-            // Звёзды: генерируются один раз, а не дёргаются каждый кадр
-            ctx.fillStyle = '#fff';
-            for (const s of stars) {
-                ctx.globalAlpha = s.brightness;
-                ctx.fillRect(s.x, s.y, s.size, s.size);
-            }
-            ctx.globalAlpha = 1.0;
-
-            if (gameState === 'playing' || gameState === 'paused') {
-                player.draw();
-                enemies.forEach(e => e.draw());
-                bullets.forEach(b => {
-                    ctx.fillStyle = '#ffff00';
-                    ctx.beginPath();
-                    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-                    ctx.fill();
-                });
-                particles.forEach(p => {
-                    ctx.globalAlpha = Math.max(0, p.life);
-                    ctx.fillStyle = '#ffaa00';
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.globalAlpha = 1.0;
-                });
-            }
-
-            updateUI();
-        }
-
-        // Звёздное поле — статичное, создаётся один раз
-        const stars = [];
-        for (let i = 0; i < 80; i++) {
-            stars.push({
-                x: Math.random() * WIDTH,
-                y: Math.random() * HEIGHT,
-                size: Math.random() * 1.5 + 0.5,
-                brightness: 0.3 + Math.random() * 0.7
+// ===== Мир =====
+function startGame() {
+    const m = MISSIONS[selMission];
+    mission = m;
+    world = {
+        w: m.w, h: m.h, asteroids: [], allies: [], enemies: [], bullets: [], particles: [],
+        transports: [], stations: [], relays: [], portal: null,
+        queue: m.queue ? m.queue.slice() : [], elapsed: 0, trickTimer: 0
+    };
+    // астероиды (не спавним в центре)
+    for (let i = 0; i < m.ast; i++) {
+        let x, y;
+        do { x = rand(60, m.w - 60); y = rand(60, m.h - 60); } while (Math.hypot(x - m.w/2, y - m.h/2) < 200);
+        world.asteroids.push({ x, y, r: rand(18, 55) });
+    }
+    // союзники
+    (m.allies || []).forEach(c => {
+        world.allies.push(makeShip(c, 'ally', rand(m.w/2 - 200, m.w/2 + 200), rand(m.h/2 - 200, m.h/2 + 200)));
+    });
+    // объекты по типу миссии
+    if (m.obj === 'protect') {
+        for (let i = 0; i < m.convoys; i++) {
+            world.transports.push({
+                x: 150, y: 150 + i * 220, hp: 300, maxHp: 300, radius: 16,
+                wpi: 0, path: [{ x: m.w * 0.4, y: 300 + i * 200 }, { x: m.w - 100, y: 400 + i * 150 }]
             });
         }
-
-        function loop(timestamp) {
-            const dt = Math.min(100, timestamp - lastTime);
-            lastTime = timestamp;
-            update(lastTime);
-            draw();
-            requestAnimationFrame(loop);
+    }
+    if (m.obj === 'sabotage') {
+        for (let i = 0; i < m.relays; i++) {
+            world.relays.push({ x: rand(400, m.w - 400), y: rand(200, m.h - 200), hp: 150, maxHp: 150, radius: 18 });
         }
-
-        // --- Меню и кнопки ---
-        function renderWeaponsGrid() {
-            weaponsGrid.innerHTML = '';
-            WEAPONS_DATA.forEach((w, idx) => {
-                const div = document.createElement('div');
-                div.className = 'weapon-card';
-                const ammoText = w.ammo === Infinity ? '∞' : w.ammo;
-                div.innerHTML = `<b>${w.name}</b><br><small>Урон ${w.damage} | ${ammoText} патр.</small>`;
-                div.onclick = () => toggleWeaponSelection(idx);
-                weaponsGrid.appendChild(div);
-            });
+    }
+    if (m.obj === 'capture') {
+        for (let i = 0; i < m.stations; i++) {
+            world.stations.push({ x: m.w * (0.25 + 0.25 * i), y: m.h * rand(0.3, 0.7), progress: 0, captured: false, radius: 22 });
         }
+    }
+    if (m.obj === 'breakthrough') {
+        world.portal = { x: m.w - 120, y: m.h / 2, active: false };
+    }
+    if (m.obj === 'killTarget') {
+        const f = makeShip('cruiser', 'enemy', m.w - 400, m.h / 2);
+        f.isFlagship = true; f.hp = f.maxHp = 1500; f.speed = 1.0;
+        world.enemies.push(f);
+    }
+    if (m.name.startsWith('10')) {
+        const car = makeShip('carrier', 'enemy', m.w - 300, m.h / 2);
+        world.enemies.push(car);
+        world.enemies.push(makeShip('cruiser', 'enemy', m.w - 500, m.h / 2 - 300));
+        world.enemies.push(makeShip('cruiser', 'enemy', m.w - 500, m.h / 2 + 300));
+    }
+    player = makePlayer(selClass, m.w / 2, m.h / 2);
+    kills = 0; missionStartTime = performance.now();
+    gameState = 'playing';
+    document.getElementById('menuScreen').classList.add('hidden');
+}
 
-        function toggleWeaponSelection(idx) {
-            const card = weaponsGrid.children[idx];
-            if (selectedWeaponsIndices.includes(idx)) {
-                selectedWeaponsIndices = selectedWeaponsIndices.filter(i => i !== idx);
-                card.classList.remove('selected');
-            } else {
-                if (selectedWeaponsIndices.length < 3) {
-                    selectedWeaponsIndices.push(idx);
-                    card.classList.add('selected');
+function spawnWave() {
+    const list = world.queue[0].list;
+    list.forEach(c => {
+        const p = edgePoint();
+        world.enemies.push(makeShip(c, 'enemy', p.x, p.y));
+    });
+    showMsg('Обнаружены вражеские корабли!');
+}
+
+// ===== ИИ =====
+function aiUpdate(s) {
+    s.cd -= 16;
+    let targets = [];
+    if (s.faction === 'ally') {
+        targets = world.enemies;
+    } else {
+        targets = [player, ...world.allies];
+        if (mission.obj === 'protect' || s.cls === 'bomber') targets = targets.concat(world.transports);
+        if (mission.obj === 'sabotage' || s.cls === 'assault') targets = targets.concat(world.relays);
+        if (mission.obj === 'capture' && Math.random() < 0.5) targets = targets.concat(world.stations);
+    }
+    const { target, dist: d } = nearestOf(s, targets);
+    if (!target) {
+        // патруль
+        s.x += Math.cos(s.rot) * s.speed * 0.4;
+        s.y += Math.sin(s.rot) * s.speed * 0.4;
+        if (Math.random() < 0.02) s.rot += rand(-1, 1);
+        clampToWorld(s);
+        return;
+    }
+    const desired = 120 + s.radius * 4;
+    if (d > desired) {
+        s.x += (target.x - s.x) / d * s.speed;
+        s.y += (target.y - s.y) / d * s.speed;
+    } else if (d < desired * 0.6) {
+        s.x -= (target.x - s.x) / d * s.speed * 0.7;
+        s.y -= (target.y - s.y) / d * s.speed * 0.7;
+    } else {
+        s.x += -(target.y - s.y) / d * s.speed * 0.5;
+        s.y += (target.x - s.x) / d * s.speed * 0.5;
+    }
+    s.rot = Math.atan2(target.y - s.y, target.x - s.x) + rand(-0.05, 0.05);
+    clampToWorld(s);
+    if (d < 450 && s.cd <= 0) {
+        s.cd = s.fireRate;
+        fireProjectile(
+            s.x + Math.cos(s.rot) * (s.radius + 4), s.y + Math.sin(s.rot) * (s.radius + 4),
+            s.rot, { damage: s.dmg, speed: 13, ttl: 60 }, s.faction
+        );
+    }
+    // носитель выпускает дронов
+    if (CLASSES[s.cls].drone) {
+        s.droneCd -= 16;
+        if (s.droneCd <= 0 && s.drones < 4) {
+            s.droneCd = 10000;
+            s.drones++;
+            const d1 = makeShip('fighter', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
+            d1.host = s;
+            (s.faction === 'ally' ? world.allies : world.enemies).push(d1);
+        }
+    }
+}
+function clampToWorld(s) {
+    s.x = Math.max(s.radius, Math.min(world.w - s.radius, s.x));
+    s.y = Math.max(s.radius, Math.min(world.h - s.radius, s.y));
+}
+
+// ===== Игрок =====
+function playerUpdate() {
+    const t = THRUST[player.thrust];
+    const low = player.energy < ENERGY_CAP * 0.2;
+    const mul = t.mul * (low ? 0.6 : 1);
+    let moving = false;
+    if (keys['KeyW'] || keys['ArrowUp']) { player.y -= player.speed * mul; moving = true; }
+    if (keys['KeyS'] || keys['ArrowDown']) { player.y += player.speed * mul; moving = true; }
+    if (keys['KeyA'] || keys['ArrowLeft']) { player.x -= player.speed * mul; moving = true; }
+    if (keys['KeyD'] || keys['ArrowRight']) { player.x += player.speed * mul; moving = true; }
+    // энергия на движок
+    player.energy -= (moving ? t.cost : t.cost * 0.3) * (16 / 1000);
+    player.energy = Math.max(0, player.energy);
+    // реактор
+    player.energy = Math.min(ENERGY_CAP, player.energy + ENERGY_REGEN * (16 / 1000) * (low ? 1.3 : 1));
+
+    clampToWorld(player);
+
+    const wx = mouse.x + cam.x, wy = mouse.y + cam.y;
+    player.rot = Math.atan2(wy - player.y, wx - player.x);
+
+    const w = player.weapons[player.selectedWeapon];
+    const now = performance.now();
+    if (w.reloading && now >= w.reloadEnd) {
+        const take = Math.min(w.clip, w.ammo);
+        w.clipCurrent = take;
+        if (w.ammo !== Infinity) w.ammo -= take;
+        w.reloading = false; w.heat = 0;
+    }
+    const firing = keys['MouseLeft'] || keys['Space'];
+    if (firing && now - w.lastShot >= w.rate && !w.reloading && w.clipCurrent > 0) {
+        if (player.energy >= w.energy) {
+            w.clipCurrent--; w.heat++;
+            player.energy -= w.energy;
+            const count = w.count || 1;
+            for (let i = 0; i < count; i++) {
+                const a = player.rot + (count > 1 ? (i - (count-1)/2) * 0.15 : 0);
+                fireProjectile(
+                    player.x + Math.cos(a) * (player.radius + 5),
+                    player.y + Math.sin(a) * (player.radius + 5),
+                    a, w, 'player'
+                );
+            }
+            w.lastShot = now;
+            if (w.overheat && w.heat >= w.overheat) { w.reloading = true; w.reloadEnd = now + RELOAD; showMsg('Турбулазер перегрет!'); }
+            if (w.clipCurrent === 0 && (w.ammo === Infinity || w.ammo > 0)) { w.reloading = true; w.reloadEnd = now + RELOAD; }
+        } else {
+            showMsg('Недостаточно энергии!');
+        }
+    }
+    if (!firing && w.heat > 0) w.heat = Math.max(0, w.heat - 0.02);
+}
+
+// ===== Столкновения и урон =====
+function damageShip(s, dmg, x, y) {
+    s.hp -= dmg;
+    explosion(x || s.x, y || s.y, 3);
+}
+function applySplash(b, foes) {
+    if (!b.splash) return;
+    for (const f of foes) {
+        if (Math.hypot(f.x - b.x, f.y - b.y) < b.splash + f.radius) damageShip(f, b.damage * 0.6, f.x, f.y);
+    }
+    explosion(b.x, b.y, 10);
+}
+function removeDead(list) {
+    for (let i = list.length - 1; i >= 0; i--) {
+        const s = list[i];
+        if (s.hp <= 0) {
+            explosion(s.x, s.y, 12 + s.radius, s.faction === 'ally' ? '#66ff66' : '#ff4444');
+            if (s.host) s.host.drones--;
+            list.splice(i, 1);
+            if (s.faction === 'enemy') kills++;
+            if (s.faction === 'ally') showMsg('Союзный корабль потерян!');
+        }
+    }
+}
+
+// ===== Обновление =====
+function update() {
+    if (gameState !== 'playing') return;
+    world.elapsed += 16;
+
+    playerUpdate();
+
+    // волны
+    if (world.queue.length && world.elapsed >= world.queue[0].t * 1000) {
+        spawnWave();
+        world.queue.shift();
+    }
+    // вялый спавн
+    if (mission.trick) {
+        world.trickTimer += 16;
+        if (world.trickTimer > mission.trick * 1000) {
+            world.trickTimer = 0;
+            if (world.enemies.length < 10) {
+                const p = edgePoint();
+                const pool = mission.queue.length ? mission.queue[0].list : ['fighter', 'scout', 'assault'];
+                world.enemies.push(makeShip(pool[Math.floor(Math.random() * pool.length)], 'enemy', p.x, p.y));
+            }
+        }
+    }
+
+    // ИИ
+    world.allies.forEach(aiUpdate);
+    world.enemies.forEach(aiUpdate);
+
+    // транспорты
+    for (const tr of world.transports) {
+        const wp = tr.path[tr.wpi];
+        const d = Math.hypot(wp.x - tr.x, wp.y - tr.y);
+        if (d < 40) { if (tr.wpi < tr.path.length - 1) tr.wpi++; else tr.arrived = true; }
+        else { tr.x += (wp.x - tr.x) / d * 1.2; tr.y += (wp.y - tr.y) / d * 1.2; tr.rot = Math.atan2(wp.y - tr.y, wp.x - tr.x); }
+    }
+
+    // пули
+    const playerSide = [player, ...world.allies];
+    for (let i = world.bullets.length - 1; i >= 0; i--) {
+        const b = world.bullets[i];
+        b.x += b.vx; b.y += b.vy; b.ttl--;
+        if (b.x < -50 || b.x > world.w + 50 || b.y < -50 || b.y > world.h + 50 || b.ttl <= 0) { world.bullets.splice(i, 1); continue; }
+        // астероиды
+        let hitAst = false;
+        for (const a of world.asteroids) {
+            if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) { hitAst = true; break; }
+        }
+        if (hitAst) { explosion(b.x, b.y, 3, '#aaa'); world.bullets.splice(i, 1); continue; }
+        // цели
+        const foes = b.faction === 'enemy' ? playerSide.concat(world.transports) : world.enemies.concat(world.relays);
+        for (const f of foes) {
+            if (f.hp <= 0) continue;
+            if (Math.hypot(f.x - b.x, f.y - b.y) < f.radius + b.r) {
+                damageShip(f, b.damage, b.x, b.y);
+                if (b.splash) applySplash(b, foes);
+                if (b.pierce > 0) b.pierce--; else world.bullets.splice(i, 1);
+                // шум для диверсии
+                if (mission.obj === 'sabotage' && world.relays.includes(f) && f.hp > 0) {
+                    if (Math.random() < 0.4) {
+                        const p = edgePoint();
+                        world.enemies.push(makeShip(['fighter', 'fighter', 'assault'][Math.floor(Math.random()*3)], 'enemy', p.x, p.y));
+                        showMsg('Враги услышали выстрелы!');
+                    }
                 }
+                break;
             }
         }
+    }
+    removeDead(world.enemies);
+    removeDead(world.allies);
 
-        function startGame() {
-            gameState = 'playing';
-            menuScreen.classList.add('hidden');
-            player = new Player();
-            // Копии оружия с состоянием магазина и перезарядки
-            player.weapons = selectedWeaponsIndices.map(i => ({
-                ...WEAPONS_DATA[i],
-                clipCurrent: WEAPONS_DATA[i].clip,
-                reloading: false,
-                reloadEndTime: 0,
-                lastShotTime: 0
-            }));
-            // Если ничего не выбрано — даём лазер, а не «ломаемся»
-            if (player.weapons.length === 0) {
-                player.weapons = [{
-                    ...WEAPONS_DATA[0],
-                    clipCurrent: WEAPONS_DATA[0].clip,
-                    reloading: false,
-                    reloadEndTime: 0,
-                    lastShotTime: 0
-                }];
+    // астероиды vs корабли
+    const allShips = [player, ...world.allies, ...world.enemies];
+    for (const s of allShips) {
+        for (const a of world.asteroids) {
+            const d = Math.hypot(a.x - s.x, a.y - s.y);
+            if (d < a.r + s.radius) {
+                const push = (a.r + s.radius - d) + 1;
+                s.x += (s.x - a.x) / d * push * 0.5;
+                s.y += (s.y - a.y) / d * push * 0.5;
+                if (s === player) damageShip(s, 0.3);
             }
-            enemies.length = 0;
-            bullets.length = 0;
-            particles.length = 0;
-            kills = 0;
-            gameStartTime = Date.now();
-            lastTime = performance.now();
         }
+    }
 
-        function resetGame() {
-            victoryScreen.classList.add('hidden');
-            defeatScreen.classList.add('hidden');
-            pauseScreen.classList.add('hidden');
-            menuScreen.classList.remove('hidden');
-            selectedWeaponsIndices = [];
-            gameState = 'menu';
-            renderWeaponsGrid();
+    // частицы
+    for (let i = world.particles.length - 1; i >= 0; i--) {
+        const p = world.particles[i];
+        p.x += p.vx; p.y += p.vy; p.life -= 0.05;
+        if (p.life <= 0) world.particles.splice(i, 1);
+    }
+
+    // камера
+    cam.x = Math.max(0, Math.min(world.w - W, player.x - W / 2));
+    cam.y = Math.max(0, Math.min(world.h - H, player.y - H / 2));
+
+    checkObjective();
+    if (player.hp <= 0) endGame(false, 'Ваш корабль уничтожен');
+}
+
+// ===== Цели миссий =====
+function checkObjective() {
+    const m = mission;
+    const enemiesLeft = world.enemies.length + world.queue.reduce((s, w) => s + w.list.length, 0);
+    if (m.obj === 'destroyAll' && enemiesLeft === 0) endGame(true);
+    if (m.obj === 'survive' && world.elapsed >= m.survive * 1000) endGame(true);
+    if (m.obj === 'protect') {
+        if (world.transports.every(t => t.arrived)) endGame(true);
+        if (world.transports.length === 0) endGame(false, 'Все транспорты уничтожены');
+    }
+    if (m.obj === 'killTarget' && !world.enemies.some(e => e.isFlagship)) endGame(true);
+    if (m.obj === 'sabotage' && world.relays.every(r => r.hp <= 0)) endGame(true);
+    if (m.obj === 'capture' && world.stations.every(s => s.captured)) endGame(true);
+    if (m.obj === 'breakthrough') {
+        if (enemiesLeft === 0) world.portal.active = true;
+        if (world.portal.active && dist(player, world.portal) < 70) endGame(true);
+    }
+    // захват станций
+    for (const st of world.stations) {
+        if (!st.captured) {
+            if (dist(player, st) < 160) {
+                st.progress += 16 / 1000 / 8;
+                if (st.progress >= 1) { st.captured = true; showMsg('Станция захвачена!'); }
+            } else st.progress = Math.max(0, st.progress - 0.01);
         }
+    }
+}
+function endGame(win, reason) {
+    gameState = win ? 'victory' : 'defeat';
+    const xp = win ? (mission.xp || 50) + kills * 5 : kills * 5;
+    progress.xp += xp;
+    progress.level = 1 + Math.floor(progress.xp / 150);
+    if (win && !progress.completed.includes(selMission)) progress.completed.push(selMission);
+    saveProgress();
+    document.getElementById('endTitle').textContent = win ? 'ПОБЕДА!' : 'КОРАБЛЬ УНИЧТОЖЕН';
+    document.getElementById('endTitle').style.color = win ? '#66ff66' : '#ff3333';
+    document.getElementById('endStats').textContent =
+        (reason ? reason + '. ' : '') +
+        `Уничтожено врагов: ${kills}. Опыт: +${xp}. Уровень: ${progress.level}.` +
+        (win ? ` Миссия «${mission.name}» пройдена.` : '');
+    document.getElementById('endScreen').classList.remove('hidden');
+}
 
-        // Инициализация
-        renderWeaponsGrid();
-        requestAnimationFrame(loop); // цикл запускается один раз, а не на каждую игру
+// ===== Пересадка (E) =====
+function tryBoard() {
+    if (gameState !== 'playing') return;
+    const { target, dist: d } = nearestOf(player, world.allies);
+    if (target && d < 350) {
+        world.allies.splice(world.allies.indexOf(target), 1);
+        const newShip = makePlayer(selClass, target.x, target.y);
+        newShip.rot = target.rot;
+        const old = { ...player };
+        old.faction = 'ally'; old.weapons = null;
+        world.allies.push(old);
+        player = newShip;
+        showMsg('Пересадка выполнена: ' + CLASSES[target.cls].name);
+    } else {
+        showMsg('Рядом нет корабля союзника');
+    }
+}
 
-        startButton.onclick = () => {
-            if (selectedWeaponsIndices.length > 0) {
-                startGame();
-            } else {
-                document.getElementById('menuHint').textContent = 'Выберите хотя бы одно оружие!';
-            }
+// ===== Отрисовка =====
+function drawShip(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rot);
+    ctx.fillStyle = s.color;
+    const r = s.radius;
+    if (['frigate', 'cruiser', 'carrier'].includes(s.cls)) {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill();
+        if (s.cls === 'carrier') { ctx.fillStyle = '#222'; ctx.fillRect(-r/3, -r/3, r*0.66, r*0.66); }
+    } else {
+        ctx.beginPath();
+        ctx.moveTo(r * 1.4, 0); ctx.lineTo(-r, -r * 0.8); ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r, r * 0.8);
+        ctx.closePath(); ctx.fill();
+    }
+    if (s.isFlagship) { ctx.strokeStyle = '#ff0'; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.restore();
+    if (s.hp < s.maxHp) {
+        const hp = Math.max(0, s.hp / s.maxHp), w = s.radius * 2;
+        ctx.fillStyle = '#333'; ctx.fillRect(s.x - s.radius, s.y - s.radius - 8, w, 3);
+        ctx.fillStyle = s.faction === 'enemy' ? '#ff6666' : '#66ff88';
+        ctx.fillRect(s.x - s.radius, s.y - s.radius - 8, w * hp, 3);
+    }
+}
+
+function draw() {
+    ctx.fillStyle = '#000310';
+    ctx.fillRect(0, 0, W, H);
+    if (!world) { drawMenuBgStars(); return; }
+
+    ctx.save();
+    ctx.translate(-cam.x, -cam.y);
+
+    // звёзды (2 слоя параллакса)
+    ctx.fillStyle = '#fff';
+    for (const s of world.stars) {
+        ctx.globalAlpha = s.b;
+        ctx.fillRect(s.x - cam.x * 0.5, s.y - cam.y * 0.5, s.sz, s.sz);
+    }
+    ctx.globalAlpha = 1;
+
+    // астероиды
+    ctx.fillStyle = '#556';
+    for (const a of world.asteroids) {
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = '#778'; ctx.stroke();
+    }
+
+    // объекты
+    for (const t of world.transports) {
+        ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.rot || 0);
+        ctx.fillStyle = '#dddddd'; ctx.fillRect(-t.radius*1.5, -t.radius/1.5, t.radius*3, t.radius*1.2);
+        ctx.restore();
+        drawHp(t);
+    }
+    for (const r of world.relays) {
+        if (r.hp <= 0) { ctx.fillStyle = '#333'; } else { ctx.fillStyle = '#ff4444'; }
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.radius, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = r.hp > 0 ? '#ffaaaa' : '#555'; ctx.stroke();
+    }
+    for (const st of world.stations) {
+        ctx.fillStyle = st.captured ? '#3366ff' : '#888';
+        ctx.fillRect(st.x - st.radius, st.y - st.radius, st.radius*2, st.radius*2);
+        ctx.strokeStyle = '#fff'; ctx.strokeRect(st.x - st.radius, st.y - st.radius, st.radius*2, st.radius*2);
+        if (!st.captured) {
+            ctx.fillStyle = '#ffcc44';
+            ctx.fillRect(st.x - st.radius, st.y + st.radius + 6, st.radius * 2 * st.progress, 4);
+        }
+    }
+    if (world.portal) {
+        ctx.strokeStyle = world.portal.active ? '#66ff66' : '#444';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(world.portal.x, world.portal.y, 50, 0, 6.28); ctx.stroke();
+        ctx.lineWidth = 1;
+    }
+
+    for (const s of world.allies) drawShip(s);
+    for (const s of world.enemies) drawShip(s);
+    if (player.hp > 0) drawShip(player);
+
+    // пули
+    for (const b of world.bullets) {
+        ctx.globalAlpha = b.stealth ? 0.25 : 1;
+        ctx.fillStyle = b.faction === 'enemy' ? '#ff4444' : '#ffee44';
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.28); ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+    // частицы
+    for (const p of world.particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 6.28); ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+
+    // прицел
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 8, 0, 6.28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mouse.x - 12, mouse.y); ctx.lineTo(mouse.x + 12, mouse.y);
+    ctx.moveTo(mouse.x, mouse.y - 12); ctx.lineTo(mouse.x, mouse.y + 12); ctx.stroke();
+
+    ctx.restore();
+
+    // туманность
+    if (mission.fog) {
+        const px = player.x - cam.x, py = player.y - cam.y;
+        const g = ctx.createRadialGradient(px, py, 150, px, py, 380);
+        g.addColorStop(0, 'rgba(0,0,10,0)');
+        g.addColorStop(1, 'rgba(0,0,10,0.97)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+    }
+
+    updateHUD();
+    drawMinimap();
+}
+function drawHp(t) {
+    const hp = Math.max(0, t.hp / t.maxHp), w = t.radius * 2;
+    ctx.fillStyle = '#333'; ctx.fillRect(t.x - t.radius, t.y - t.radius - 8, w, 3);
+    ctx.fillStyle = '#66ff88'; ctx.fillRect(t.x - t.radius, t.y - t.radius - 8, w * hp, 3);
+}
+function drawMenuBgStars() {
+    if (!drawMenuBgStars.list) {
+        drawMenuBgStars.list = [];
+        for (let i = 0; i < 100; i++) drawMenuBgStars.list.push({ x: rand(0, W), y: rand(0, H), s: rand(0.5, 2) });
+    }
+    ctx.fillStyle = '#fff';
+    for (const s of drawMenuBgStars.list) ctx.fillRect(s.x, s.y, s.s, s.s);
+}
+
+function drawMinimap() {
+    const mw = mini.width, mh = mini.height;
+    mctx.clearRect(0, 0, mw, mh);
+    const kx = mw / world.w, ky = mh / world.h;
+    mctx.fillStyle = '#666';
+    for (const a of world.asteroids) mctx.fillRect(a.x*kx - 1, a.y*ky - 1, 2, 2);
+    mctx.fillStyle = '#0f0';
+    for (const s of world.allies) mctx.fillRect(s.x*kx - 1, s.y*ky - 1, 3, 3);
+    mctx.fillStyle = '#f33';
+    for (const s of world.enemies) mctx.fillRect(s.x*kx - 1, s.y*ky - 1, 3, 3);
+    mctx.fillStyle = '#ff0';
+    mctx.fillRect(player.x*kx - 2, player.y*ky - 2, 5, 5);
+    mctx.fillStyle = '#ddd';
+    for (const t of world.transports) mctx.fillRect(t.x*kx - 1, t.y*ky - 1, 3, 3);
+}
+
+function updateHUD() {
+    const hpP = Math.max(0, player.hp / player.maxHp * 100);
+    document.getElementById('healthBar').style.background =
+        `linear-gradient(90deg,#ff3333 ${hpP}%,#333 ${hpP}%)`;
+    const enP = Math.max(0, player.energy / ENERGY_CAP * 100);
+    document.getElementById('energyBar').style.background =
+        `linear-gradient(90deg,#33ccff ${enP}%,#333 ${enP}%)`;
+    const w = player.weapons[player.selectedWeapon];
+    let ammo = w.reloading ? 'ПЕРЕЗАРЯДКА...' : (w.ammo === Infinity ? '∞' : `${w.clipCurrent}/${w.clip} (всего ${w.ammo})`);
+    document.getElementById('weaponInfo').textContent =
+        `${w.name} | Урон: ${w.damage} | ${ammo} | Энергия: ${Math.floor(player.energy)}`;
+    document.getElementById('thrustInfo').textContent =
+        `Тяга: ${THRUST[player.thrust].name} | Корабль: ${CLASSES[player.cls].name}`;
+    const enemiesLeft = world.enemies.length + world.queue.reduce((s, q) => s + q.list.length, 0);
+    document.getElementById('fleetInfo').textContent =
+        `Союзников: ${world.allies.length} | Врагов: ${enemiesLeft} | Фраги: ${kills}`;
+    let obj = 'Цель: ' + mission.desc;
+    if (mission.obj === 'survive') obj += ` | ${Math.max(0, Math.ceil(mission.survive - world.elapsed/1000))} с`;
+    if (mission.obj === 'breakthrough') obj += world.portal && world.portal.active ? ' | Портал АКТИВЕН!' : '';
+    if (mission.obj === 'capture') obj += ` | Захвачено: ${world.stations.filter(s=>s.captured).length}/${world.stations.length}`;
+    document.getElementById('objective').textContent = obj;
+}
+
+// ===== Цикл =====
+function loop(ts) {
+    const dt = Math.min(100, ts - lastTime);
+    lastTime = ts;
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ===== Ввод =====
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Digit1') changeWeapon(0);
+    if (e.code === 'Digit2') changeWeapon(1);
+    if (e.code === 'Digit3') changeWeapon(2);
+    if (e.code === 'KeyQ' && player) {
+        player.thrust = (player.thrust + 1) % 3;
+        showMsg('Тяга: ' + THRUST[player.thrust].name);
+    }
+    if (e.code === 'KeyE') tryBoard();
+    if (e.code === 'Escape') togglePause();
+    if (e.code === 'Space') e.preventDefault();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('mousemove', e => {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+});
+window.addEventListener('mousedown', () => { if (gameState === 'playing') keys['MouseLeft'] = true; });
+window.addEventListener('mouseup', () => keys['MouseLeft'] = false);
+window.addEventListener('blur', () => { keys = {}; });
+
+function changeWeapon(i) {
+    if (player && player.weapons[i]) player.selectedWeapon = i;
+}
+function togglePause() {
+    if (gameState === 'playing') { gameState = 'paused'; document.getElementById('pauseScreen').classList.remove('hidden'); }
+    else if (gameState === 'paused') { gameState = 'playing'; document.getElementById('pauseScreen').classList.add('hidden'); }
+}
+
+// ===== Меню =====
+function renderMenu() {
+    document.getElementById('menuStats').textContent = `Уровень ${progress.level} | Опыт: ${progress.xp} | Пройдено миссий: ${progress.completed.length}/10`;
+    const ml = document.getElementById('missionList');
+    ml.innerHTML = '';
+    MISSIONS.forEach((m, i) => {
+        const d = document.createElement('div');
+        d.className = 'mission-item' + (i === selMission ? ' selected' : '');
+        d.innerHTML = `<b>${m.name}</b>${progress.completed.includes(i) ? ' ✔' : ''}<br><small>${m.desc}</small>`;
+        d.onclick = () => { selMission = i; renderMenu(); };
+        ml.appendChild(d);
+    });
+    const cg = document.getElementById('classGrid');
+    cg.innerHTML = '';
+    for (const key in CLASSES) {
+        const c = CLASSES[key];
+        const locked = progress.level < c.unlock;
+        const d = document.createElement('div');
+        d.className = 'class-card' + (key === selClass ? ' selected' : '') + (locked ? ' locked' : '');
+        d.innerHTML = `<b>${c.name}</b>${locked ? ' (ур.' + c.unlock + ')' : ''}<br><small>ХП ${c.hp} · Скорость ${c.speed}</small>`;
+        if (!locked) d.onclick = () => { selClass = key; selWeapons = selWeapons.filter(w => !(WEAPONS.find(v=>v.id===w) || {}).cruiserOnly || key === 'cruiser'); renderMenu(); };
+        cg.appendChild(d);
+    }
+    const wg = document.getElementById('weaponGrid');
+    wg.innerHTML = '';
+    WEAPONS.forEach(w => {
+        const locked = w.cruiserOnly && selClass !== 'cruiser';
+        const sel = selWeapons.includes(w.id);
+        const d = document.createElement('div');
+        d.className = 'weapon-card' + (sel ? ' selected' : '') + (locked ? ' locked' : '');
+        const am = w.ammo === Infinity ? '∞' : w.ammo;
+        d.innerHTML = `<b>${w.name}</b>${w.cruiserOnly ? ' (крейсер)' : ''}<br><small>Урон ${w.damage} · Энергия ${w.energy} · ${am} патр.</small>`;
+        if (!locked) d.onclick = () => {
+            if (sel) selWeapons = selWeapons.filter(x => x !== w.id);
+            else if (selWeapons.length < 3) selWeapons.push(w.id);
+            renderMenu();
         };
-        resumeButton.onclick = () => {
-            gameState = 'playing';
-            pauseScreen.classList.add('hidden');
-        };
-        toMenuButton.onclick = resetGame;
-        retryButton.onclick = resetGame;
-        defeatRetryButton.onclick = resetGame;
-    </script>
+        wg.appendChild(d);
+    });
+}
+function resetGame() {
+    gameState = 'menu';
+    document.getElementById('pauseScreen').classList.add('hidden');
+    document.getElementById('endScreen').classList.add('hidden');
+    document.getElementById('menuScreen').classList.remove('hidden');
+    world = null; player = null;
+    renderMenu();
+}
+
+document.getElementById('startButton').onclick = () => {
+    if (selWeapons.length === 0) { document.getElementById('menuHint').textContent = 'Выберите хотя бы одно оружие!'; return; }
+    document.getElementById('menuHint').textContent = '';
+    startGame();
+};
+document.getElementById('resumeButton').onclick = togglePause;
+document.getElementById('toMenuButton').onclick = resetGame;
+document.getElementById('endMenuButton').onclick = resetGame;
+
+renderMenu();
+</script>
 </body>
 </html>
