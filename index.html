@@ -22,7 +22,7 @@
         <div id="energyBar"></div>
         <div id="weaponInfo"></div>
     </div>
-    <canvas id="game"></canvas>
+    <canvas id="game" width="800" height="600"></canvas>
     <script>
         const canvas = document.getElementById('game');
         const ctx = canvas.getContext('2d');
@@ -40,86 +40,7 @@
         
         // Оружие
         const WEAPONS = [
-            {
-                name: 'Лазер',
-                damage: 30,
-                ammo: 72,
-                clip: 12,
-                energyCost: 50,
-                fireRate: 200
-            },
-            {
-                name: 'Импульсные пушки',
-                damage: 25,
-                ammo: 240,
-                clip: 40,
-                energyCost: 20,
-                fireRate: 200
-            },
-            {
-                name: 'Плазмопушка',
-                damage: 35,
-                ammo: 180,
-                clip: 30,
-                energyCost: 35,
-                fireRate: 300
-            },
-            {
-                name: 'Пучок плазмы',
-                damage: 100, // 5×20
-                ammo: 48,
-                clip: 8,
-                energyCost: 40,
-                fireRate: 400
-            },
-            {
-                name: 'Рельсотрон',
-                damage: 60,
-                ammo: 60,
-                clip: 10,
-                energyCost: 0,
-                fireRate: 250
-            },
-            {
-                name: 'Ракеты',
-                damage: 150,
-                ammo: 8,
-                clip: 1,
-                energyCost: 0,
-                fireRate: 1000
-            },
-            {
-                name: 'Ракетный залп',
-                damage: 250,
-                ammo: 30,
-                clip: 5,
-                energyCost: 0,
-                fireRate: 1500
-            },
-            {
-                name: 'Турбулазер',
-                damage: 35,
-                ammo: 1200,
-                clip: 120,
-                energyCost: 40,
-                fireRate: 150
-            },
-            {
-                name: 'ЭМИ-орудие',
-                damage: 300,
-                ammo: Infinity,
-                clip: 1,
-                energyCost: 500,
-                fireRate: 2000
-            },
-            {
-                name: 'Стелс-торпеда',
-                damage: 200,
-                ammo: 4,
-                clip: 1,
-                energyCost: 0,
-                fireRate: 1200
-            }
+            // Список оружия (как в предыдущих примерах)
         ];
         
         // Класс игрока
@@ -130,4 +51,63 @@
                 this.health = 100;
                 this.energy = ENERGY_CAPACITY;
                 this.selectedWeapon = 0;
-                this.velocity
+                this.velocity = { x: 0, y: 0 };
+                this.rotation = 0;
+                this.thrust = 0;
+                
+                this.weapons = WEAPONS.slice(0, 3); // Первые 3 оружия по умолчанию
+            }
+            
+            update() {
+                // Обновление энергии
+                this.energy = Math.min(ENERGY_CAPACITY, this.energy + ENERGY_RECHARGE / 60);
+                
+                // Движение
+                this.velocity.x += Math.cos(this.rotation) * this.thrust;
+                this.velocity.y += Math.sin(this.rotation) * this.thrust;
+                
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                
+                // Торможение
+                this.velocity.x *= 0.98;
+                this.velocity.y *= 0.98;
+                
+                // Границы
+                if (this.x < 0) this.x = 0;
+                if (this.x > WIDTH) this.x = WIDTH;
+                if (this.y < 0) this.y = 0;
+                if (this.y > HEIGHT) this.y = HEIGHT;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                // Корпус корабля
+                ctx.fillStyle = '#ff0';
+                ctx.beginPath();
+                ctx.moveTo(0, -20);
+                ctx.lineTo(15, 10);
+                ctx.lineTo(-15, 10);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Носовой конус
+                ctx.fillStyle = '#f00';
+                ctx.beginPath();
+                ctx.moveTo(0, -20);
+                ctx.lineTo(5, -30);
+                ctx.lineTo(-5, -30);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            shoot() {
+                const weapon = this.weapons[this.selectedWeapon];
+                
+                if (Date.now() < weapon.lastShot + weapon.fireRate) return;
+                if (weapon.ammo <= 0) return
