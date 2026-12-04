@@ -107,7 +107,6 @@ const CLASSES = {
     corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 5 },
     frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 6 },
     cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 7 },
-    carrier:     { name: 'Носитель',       hp: 450, speed: 1.2, radius: 26, color: '#aa66ff', unlock: 8, drone: true }
 };
 
 // ===== Оружие =====
@@ -120,7 +119,7 @@ const WEAPONS = [
     { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:10,    energy:200, rate:1000, speed:8,  splash:80, unlock: 2 },
     { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:5,   energy:300, rate:1500, speed:8,  splash:100, count:3, unlock: 3 },
     { id:'turbo',   name:'Турбулазер',      damage:40,  clip:120, ammo:Infinity, energy:40,  rate:150,  speed:35, overheat:20, unlock: 4 },
-    { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity, energy:500, rate:2000, speed:14, splash:150, cruiserOnly:true }
+    { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity, energy:80, rate:2000, speed:14, splash:150, cruiserOnly:true }
 
 ];
 
