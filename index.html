@@ -527,7 +527,7 @@ function update(dt) {
     const kf = dt / 16; // ИСПРАВЛЕНО: вся логика теперь зависит от реального времени кадра
     world.elapsed += dt;
 
-    playerUpdate();
+    playerUpdate(dt, kf); // ИСПРАВЛЕНО: раньше вызывался без аргументов — dt и kf были undefined, энергия и координаты становились NaN
 
     if (world.queue.length && world.elapsed >= world.queue[0].t * 1000) {
         spawnWave();
