@@ -105,7 +105,8 @@
         <div id="controls">
             WASD — движение · Мышь — прицел · ЛКМ/Пробел — огонь<br>
             1/2/3 — оружие · Q — режим тяги · E — пересесть на корабль союзника (рядом) · Esc — пауза<br>
-            Телефон: левая половина экрана — движение, правая — прицел и огонь
+            Телефон: левая половина экрана — движение, правая — прицел и огонь<br>
+            Тап по экрану — автоприцел: корабль доворачивается и стреляет сам
         </div>
     </div>
 
@@ -163,7 +164,6 @@ const WEAPONS = [
     { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:5,   energy:300, rate:1500, speed:8,  splash:100, count:3, unlock: 3 },
     { id:'turbo',   name:'Турбулазер',      damage:40,  clip:120, ammo:Infinity, energy:40,  rate:150,  speed:35, overheat:20, unlock: 4 },
     { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity, energy:80, rate:2000, speed:14, splash:150, cruiserOnly:true }
-
 ];
 
 // ===== Миссии =====
@@ -218,6 +218,9 @@ let keys = {};
 let lastTime = 0;
 const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
 
+// ДОБАВЛЕНО: автоприцел по тапу/клику — цель в мировых координатах и время активного огня
+let tapTarget = null, tapFireUntil = 0;
+
 // ДОБАВЛЕНО: канвас растягивается на весь экран (нужно и для мобильной версии)
 function resizeCanvas() {
     W = window.innerWidth; H = window.innerHeight;
@@ -255,6 +258,11 @@ function showMsg(text) {
     el.style.opacity = 1;
     clearTimeout(showMsg.t);
     showMsg.t = setTimeout(() => el.style.opacity = 0, 2500);
+}
+// ДОБАВЛЕНО: установка автоприцела в мировых координатах по точке экрана
+function setTapTarget(screenX, screenY) {
+    tapTarget = { x: screenX + cam.x, y: screenY + cam.y };
+    tapFireUntil = performance.now() + 300; // стреляем ~0,3 секунды
 }
 
 // Отчёт об ошибках прямо на экране — чтобы сбой не «проглатывался» молча
@@ -376,7 +384,7 @@ function spawnWave() {
 }
 
 // ===== ИИ =====
-function aiUpdate(s, dt, kf) { // ДОБАВЛЕНО: dt вместо фиксированных 16 мс
+function aiUpdate(s, dt, kf) {
     s.cd -= dt;
     let targets = [];
     if (s.faction === 'ally') {
@@ -433,12 +441,12 @@ function clampToWorld(s) {
 }
 
 // ===== Игрок =====
-function playerUpdate(dt, kf) { // ДОБАВЛЕНО: dt + тач-управление
+function playerUpdate(dt, kf) {
     const t = THRUST[player.thrust];
     const low = player.energy < ENERGY_CAP * 0.2;
     const mul = t.mul * (low ? 0.6 : 1);
     let moving = false;
-    // ДОБАВЛЕНО: аналоговый стик движения (мобильная версия)
+    // аналоговый стик движения (мобильная версия)
     if (moveTouch.active && (moveTouch.vx || moveTouch.vy)) {
         player.x += moveTouch.vx * player.speed * mul * kf;
         player.y += moveTouch.vy * player.speed * mul * kf;
@@ -454,11 +462,19 @@ function playerUpdate(dt, kf) { // ДОБАВЛЕНО: dt + тач-управл�
 
     clampToWorld(player);
 
+    // ДОБАВЛЕНО: автоприцел по тапу/клику (правый стик и мышь приоритетнее)
     if (aimTouch.active && (aimTouch.dx || aimTouch.dy)) {
-        // ДОБАВЛЕНО: прицеливание правым стиком на мобильных
         player.rot = Math.atan2(aimTouch.dy, aimTouch.dx);
         mouse.x = player.x - cam.x + Math.cos(player.rot) * 170;
         mouse.y = player.y - cam.y + Math.sin(player.rot) * 170;
+    } else if (tapTarget) {
+        if (performance.now() >= tapFireUntil) {
+            tapTarget = null; // время автоприцела истекло — возвращаемся к обычному прицелу
+        } else {
+            player.rot = Math.atan2(tapTarget.y - player.y, tapTarget.x - player.x);
+            mouse.x = tapTarget.x - cam.x;
+            mouse.y = tapTarget.y - cam.y;
+        }
     } else {
         const wx = mouse.x + cam.x, wy = mouse.y + cam.y;
         player.rot = Math.atan2(wy - player.y, wx - player.x);
@@ -472,7 +488,8 @@ function playerUpdate(dt, kf) { // ДОБАВЛЕНО: dt + тач-управл�
         if (w.ammo !== Infinity) w.ammo -= take;
         w.reloading = false; w.heat = 0;
     }
-    const firing = keys['MouseLeft'] || keys['Space'] || aimTouch.fire; // ДОБАВЛЕНО: автоогонь правым стиком
+    // ДОБАВЛЕНО: автогонь, пока активен тап-прицел
+    const firing = keys['MouseLeft'] || keys['Space'] || aimTouch.fire || (tapTarget && now < tapFireUntil);
     if (firing && now - w.lastShot >= w.rate && !w.reloading && w.clipCurrent > 0) {
         if (player.energy >= w.energy) {
             w.clipCurrent--; w.heat++;
@@ -524,10 +541,10 @@ function removeDead(list) {
 // ===== Обновление =====
 function update(dt) {
     if (gameState !== 'playing' || !world) return;
-    const kf = dt / 16; // ИСПРАВЛЕНО: вся логика теперь зависит от реального времени кадра
+    const kf = dt / 16;
     world.elapsed += dt;
 
-    playerUpdate(dt, kf); // ИСПРАВЛЕНО: раньше вызывался без аргументов — dt и kf были undefined, энергия и координаты становились NaN
+    playerUpdate(dt, kf); // ИСПРАВЛЕНО: раньше вызывался без аргументов — dt и kf были undefined
 
     if (world.queue.length && world.elapsed >= world.queue[0].t * 1000) {
         spawnWave();
@@ -550,7 +567,7 @@ function update(dt) {
 
     for (let i = world.transports.length - 1; i >= 0; i--) {
         const tr = world.transports[i];
-        if (tr.hp <= 0) { // ИСПРАВЛЕНО: уничтоженный транспорт исчезает и означает провал
+        if (tr.hp <= 0) {
             explosion(tr.x, tr.y, 16, '#ffaa44');
             world.transports.splice(i, 1);
             world.transportLost = true;
@@ -646,7 +663,7 @@ function checkObjective(dt) {
     }
 }
 function endGame(win, reason) {
-    if (gameState !== 'playing') return; // ИСПРАВЛЕНО: не перезаписываем уже наступивший исход
+    if (gameState !== 'playing') return;
     gameState = win ? 'victory' : 'defeat';
     const xp = win ? (mission.xp || 50) + kills * 5 : kills * 5;
     progress.xp += xp;
@@ -671,7 +688,7 @@ function tryBoard() {
     if (nr.target && nr.dist < 350) {
         const target = nr.target;
         world.allies.splice(world.allies.indexOf(target), 1);
-        const newShip = makePlayer(target.cls, target.x, target.y); // ИСПРАВЛЕНО: сели на класс союзника
+        const newShip = makePlayer(target.cls, target.x, target.y);
         newShip.rot = target.rot;
         const old = { ...player };
         old.faction = 'ally'; old.weapons = null;
@@ -715,8 +732,7 @@ function draw() {
     ctx.fillRect(0, 0, W, H);
     if (!world) { drawMenuBgStars(); return; }
 
-    // ИСПРАВЛЕНО: звёзды в экранных координатах с параллаксом и зацикливанием —
-    // раньше рисовались внутри мировой трансформации и «уезжали» за экран
+    // звёзды в экранных координатах с параллаксом и зацикливанием
     ctx.fillStyle = '#fff';
     const stars = world.stars || [];
     for (const s of stars) {
@@ -782,11 +798,22 @@ function draw() {
 
     ctx.restore();
 
-    // ИСПРАВЛЕНО: прицел после restore — раньше смещался вместе с камерой
+    // прицел после restore
     ctx.strokeStyle = '#fff';
     ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 8, 0, 6.28); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(mouse.x - 12, mouse.y); ctx.lineTo(mouse.x + 12, mouse.y);
     ctx.moveTo(mouse.x, mouse.y - 12); ctx.lineTo(mouse.x, mouse.y + 12); ctx.stroke();
+
+    // ДОБАВЛЕНО: маркер точки автоприцела (жёлтый), пока активен тап
+    if (tapTarget && performance.now() < tapFireUntil) {
+        const tx = tapTarget.x - cam.x, ty = tapTarget.y - cam.y;
+        ctx.strokeStyle = '#ffcc44';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(tx, ty, 14, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(tx - 6, ty - 6); ctx.lineTo(tx + 6, ty + 6);
+        ctx.moveTo(tx + 6, ty - 6); ctx.lineTo(tx - 6, ty + 6); ctx.stroke();
+        ctx.lineWidth = 1;
+    }
 
     if (mission && mission.fog) {
         const px = player.x - cam.x, py = player.y - cam.y;
@@ -864,13 +891,12 @@ function updateHUD() {
 
 // ===== Цикл =====
 function loop(ts) {
-    const dt = Math.min(Math.max(0, ts - lastTime), 50) || 16; // ИСПРАВЛЕНО: реальный dt с ограничением скачков
+    const dt = Math.min(Math.max(0, ts - lastTime), 50) || 16;
     lastTime = ts;
     try {
         update(dt);
         draw();
     } catch (err) {
-        // страховка: ошибка больше не останавливает игру молча
         document.getElementById('errBox').textContent = 'Ошибка: ' + err.message;
     }
     requestAnimationFrame(loop);
@@ -895,21 +921,26 @@ window.addEventListener('keyup', e => keys[e.code] = false);
 window.addEventListener('mousemove', e => {
     const r = canvas.getBoundingClientRect();
     mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+    tapTarget = null; // ДОБАВЛЕНО: движение мыши возвращает обычный прицел
 });
-window.addEventListener('mousedown', () => { if (gameState === 'playing') keys['MouseLeft'] = true; });
+window.addEventListener('mousedown', e => {
+    if (gameState !== 'playing') return;
+    keys['MouseLeft'] = true;
+    // ДОБАВЛЕНО: клик мышью = автоприцел по точке
+    setTapTarget(e.clientX - canvas.getBoundingClientRect().left, e.clientY - canvas.getBoundingClientRect().top);
+});
 window.addEventListener('mouseup', () => keys['MouseLeft'] = false);
-window.addEventListener('blur', () => { keys = {}; });
+window.addEventListener('blur', () => { keys = {}; tapTarget = null; });
 window.addEventListener('contextmenu', e => { if (gameState === 'playing') e.preventDefault(); });
 
-// ===== Мобильное управление: твин-стик =====
-// ДОБАВЛЕНО: левая половина экрана — джойстик движения, правая — прицел с автоогнём
+// ===== Мобильное управление: твин-стик + тап-автоприцел =====
 const touchUI = document.getElementById('touchUI');
 const stickMove = document.getElementById('stickMove');
 const knobMove = document.getElementById('knobMove');
 const stickAim = document.getElementById('stickAim');
 const knobAim = document.getElementById('knobAim');
-const moveTouch = { id: null, cx: 0, cy: 0, vx: 0, vy: 0, active: false };
-const aimTouch = { id: null, cx: 0, cy: 0, dx: 0, dy: 0, active: false, fire: false };
+const moveTouch = { id: null, cx: 0, cy: 0, vx: 0, vy: 0, active: false, startT: 0 };
+const aimTouch = { id: null, cx: 0, cy: 0, dx: 0, dy: 0, active: false, fire: false, startT: 0 };
 const STICK_R = 60;
 
 function setKnob(knobEl, ox, oy) { knobEl.style.transform = 'translate(' + ox + 'px,' + oy + 'px)'; }
@@ -928,6 +959,7 @@ function resetStick(stickEl, knobEl, homeLeft) {
 function resetTouchState() {
     moveTouch.id = null; moveTouch.active = false; moveTouch.vx = 0; moveTouch.vy = 0;
     aimTouch.id = null; aimTouch.active = false; aimTouch.fire = false;
+    tapTarget = null; // ДОБАВЛЕНО: сброс автоприцела на паузе/выходе
     resetStick(stickMove, knobMove, '24px');
     resetStick(stickAim, knobAim, '');
 }
@@ -939,11 +971,12 @@ function handleTouches(e, phase) {
         if (phase === 'start') {
             if (t.clientX < W / 2 && moveTouch.id === null) {
                 moveTouch.id = t.identifier; moveTouch.cx = t.clientX; moveTouch.cy = t.clientY;
-                moveTouch.active = true;
+                moveTouch.active = true; moveTouch.startT = performance.now();
                 placeStick(stickMove, knobMove, t.clientX, t.clientY);
             } else if (aimTouch.id === null) {
                 aimTouch.id = t.identifier; aimTouch.cx = t.clientX; aimTouch.cy = t.clientY;
                 aimTouch.active = true; aimTouch.dx = 0; aimTouch.dy = 0; aimTouch.fire = false;
+                aimTouch.startT = performance.now();
                 placeStick(stickAim, knobAim, t.clientX, t.clientY);
             }
         } else if (phase === 'move') {
@@ -963,9 +996,19 @@ function handleTouches(e, phase) {
             }
         } else {
             if (t.identifier === moveTouch.id) {
+                // ДОБАВЛЕНО: короткий тап без сдвига = автоприцел в точку тапа
+                if (performance.now() - moveTouch.startT < 250 &&
+                    Math.hypot(t.clientX - moveTouch.cx, t.clientY - moveTouch.cy) < 15) {
+                    setTapTarget(t.clientX, t.clientY);
+                }
                 moveTouch.id = null; moveTouch.active = false; moveTouch.vx = 0; moveTouch.vy = 0;
                 resetStick(stickMove, knobMove, '24px');
             } else if (t.identifier === aimTouch.id) {
+                // ДОБАВЛЕНО: короткий тап правой половиной тоже даёт автоприцел
+                if (performance.now() - aimTouch.startT < 250 &&
+                    Math.hypot(t.clientX - aimTouch.cx, t.clientY - aimTouch.cy) < 15) {
+                    setTapTarget(t.clientX, t.clientY);
+                }
                 aimTouch.id = null; aimTouch.active = false; aimTouch.fire = false;
                 resetStick(stickAim, knobAim, '');
             }
@@ -1022,7 +1065,7 @@ function renderMenu() {
     cg.innerHTML = '';
     for (const key in CLASSES) {
         const c = CLASSES[key];
-        if (c.hidden) continue; // ИСПРАВЛЕНО: служебные классы (носитель) не в меню
+        if (c.hidden) continue;
         const locked = progress.level < c.unlock;
         const d = document.createElement('div');
         d.className = 'class-card' + (key === selClass ? ' selected' : '') + (locked ? ' locked' : '');
