@@ -141,6 +141,7 @@ const THRUST = [
 
 // ===== Классы кораблей =====
 const CLASSES = {
+    drone:       { name: 'Дрон',      hp: 40,  speed: 5.0, radius: 7,  color: '#d53e07', unlock: 99, hidden:true },
     scout:       { name: 'Разведчик',      hp: 60,  speed: 5.0, radius: 8,  color: '#66ff66', unlock: 1 },
     fighter:     { name: 'Истребитель',    hp: 80,  speed: 4.0, radius: 9,  color: '#66ccff', unlock: 1 },
     interceptor: { name: 'Перехватчик',    hp: 90,  speed: 4.6, radius: 9,  color: '#efcdb8', unlock: 2 },
@@ -149,7 +150,6 @@ const CLASSES = {
     corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 5 },
     frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 6 },
     cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 7 },
-    // ИСПРАВЛЕНО: класса «Носитель» не было, а миссия 10 его создаёт — игра падала. hidden: не показываем в меню выбора
     carrier:     { name: 'Носитель',       hp: 900, speed: 1.0, radius: 28, color: '#aa55ff', unlock: 99, hidden: true, drone: true },
 };
 
@@ -162,7 +162,7 @@ const WEAPONS = [
     { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:Infinity,   energy:40,  rate:400,  speed:19, ttl:30, count:5 },
     { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:10,    energy:200, rate:1000, speed:8,  splash:80, unlock: 2 },
     { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:5,   energy:300, rate:1500, speed:8,  splash:100, count:3, unlock: 3 },
-    { id:'turbo',   name:'Турбулазер',      damage:40,  clip:120, ammo:Infinity, energy:40,  rate:150,  speed:35, overheat:20, unlock: 4 },
+    { id:'turbo',   name:'Турбулазер',      damage:-40,  clip:120, ammo:Infinity, energy:40,  rate:150,  speed:35, overheat:20, unlock: 4 },
     { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity, energy:80, rate:2000, speed:14, splash:150, cruiserOnly:true }
 ];
 
@@ -429,7 +429,7 @@ function aiUpdate(s, dt, kf) {
         if (s.droneCd <= 0 && s.drones < 4) {
             s.droneCd = 10000;
             s.drones++;
-            const dr = makeShip('fighter', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
+            const dr = makeShip('drone', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
             dr.host = s;
             (s.faction === 'ally' ? world.allies : world.enemies).push(dr);
         }
