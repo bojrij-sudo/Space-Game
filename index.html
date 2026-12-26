@@ -1077,6 +1077,22 @@ function renderMenu() {
         };
         cg.appendChild(d);
     }
+   const wg = document.getElementById('weaponGrid');
+wg.innerHTML = '';
+for (const w of WEAPONS) {
+    if (w.hidden) continue;
+    const locked = progress.level < (w.unlock || 1);
+    const d = document.createElement('div');
+    d.className = 'weapon-card' + (selWeapons.includes(w.id) ? ' selected' : '') + (locked ? ' locked' : '');
+    d.innerHTML = `<b>${w.name}</b>${locked ? ' (ур.' + (w.unlock || 1) + ')' : ''}<br><small>Урон ${w.damage}</small>`;
+    if (!locked) d.onclick = () => {
+        const i = selWeapons.indexOf(w.id);
+        if (i >= 0) selWeapons.splice(i, 1);
+        else if (selWeapons.length < maxWeapons) selWeapons.push(w.id);
+        renderMenu();
+    };
+    wg.appendChild(d);
+}
     const wg = document.getElementById('weaponGrid');
     wg.innerHTML = '';
     WEAPONS.forEach(w => {
