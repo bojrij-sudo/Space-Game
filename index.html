@@ -147,10 +147,11 @@ const CLASSES = {
     interceptor: { name: 'Перехватчик',    hp: 90,  speed: 4.6, radius: 9,  color: '#efcdb8', unlock: 2 },
     assault:     { name: 'Штурмовик',      hp: 130, speed: 3.2, radius: 10, color: '#ffcc44', unlock: 3 },
     bomber:      { name: 'Бомбардировщик', hp: 200, speed: 2.6, radius: 10, color: '#ff88cc', unlock: 4 },
-    raider:      { name: 'Рейдер',      hp: 150,  speed: 7.0, radius: 10,  color: '#d9111b', unlock: 4 },
-    corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 5 },
-    frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 6 },
-    cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 7 },
+    raider:      { name: 'Рейдер',      hp: 150,  speed: 7.0, radius: 10,  color: '#d9111b', unlock: 5 },
+    corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 6 },
+    frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 7 },
+    cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 8 },
+    stantion:    { name: 'Боевая станцияя',        hp: 1000, speed: 0.5, radius: 30, color: '#6c3b2a', unlock: 9 },
     carrier:     { name: 'Носитель',       hp: 900, speed: 1.0, radius: 28, color: '#aa55ff', unlock: 99, hidden: true, drone: true },
 };
 
@@ -708,7 +709,7 @@ function drawShip(s) {
     ctx.rotate(s.rot);
     ctx.fillStyle = s.color;
     const r = s.radius;
-    if (['frigate', 'cruiser', 'carrier'].includes(s.cls)) {
+    if (['frigate', 'cruiser', 'carrier', 'stantion'].includes(s.cls)) {
         ctx.beginPath();
         for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
         ctx.closePath(); ctx.fill();
