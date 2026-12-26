@@ -141,11 +141,12 @@ const THRUST = [
 
 // ===== Классы кораблей =====
 const CLASSES = {
+    drone:       { name: 'Дрон',           hp: 40,  speed: 5.0, radius: 6,  color: '#ff7029', unlock: 1, hidden },
     scout:       { name: 'Разведчик',      hp: 60,  speed: 5.0, radius: 8,  color: '#66ff66', unlock: 1 },
     fighter:     { name: 'Истребитель',    hp: 80,  speed: 4.0, radius: 9,  color: '#66ccff', unlock: 1 },
-    interceptor: { name: 'Перехватчик',    hp: 90,  speed: 4.6, radius: 9,  color: '#efcdb8', unlock: 2 },
-    assault:     { name: 'Штурмовик',      hp: 130, speed: 3.2, radius: 10, color: '#ffcc44', unlock: 3 },
-    bomber:      { name: 'Бомбардировщик', hp: 200, speed: 2.6, radius: 10, color: '#ff88cc', unlock: 4 },
+    interceptor: { name: 'Перехватчик',    hp: 90,  speed: 4.6, radius: 10,  color: '#efcdb8', unlock: 2 },
+    assault:     { name: 'Штурмовик',      hp: 130, speed: 3.2, radius: 11, color: '#ffcc44', unlock: 3 },
+    bomber:      { name: 'Бомбардировщик', hp: 200, speed: 2.6, radius: 12, color: '#ff88cc', unlock: 4 },
     corvette:    { name: 'Корвет',         hp: 250, speed: 2.6, radius: 14, color: '#44aaff', unlock: 5 },
     frigate:     { name: 'Фрегат',         hp: 400, speed: 1.8, radius: 18, color: '#88aaff', unlock: 6 },
     cruiser:     { name: 'Крейсер',        hp: 600, speed: 1.4, radius: 24, color: '#5588ff', unlock: 7 },
@@ -429,7 +430,7 @@ function aiUpdate(s, dt, kf) {
         if (s.droneCd <= 0 && s.drones < 4) {
             s.droneCd = 10000;
             s.drones++;
-            const dr = makeShip('fighter', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
+            const dr = makeShip('drone', s.faction, s.x + rand(-40, 40), s.y + rand(-40, 40));
             dr.host = s;
             (s.faction === 'ally' ? world.allies : world.enemies).push(dr);
         }
