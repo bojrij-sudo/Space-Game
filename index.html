@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Космическая битва</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#05070f;color:#dfe9ff;font-family:'Segoe UI',Arial,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;display:block}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,7,15,.93);z-index:10;overflow:auto}
+.screen.on{display:flex}
+.panel{background:#0b1226;border:1px solid #24365c;border-radius:14px;padding:22px 26px;max-width:760px;width:94%;box-shadow:0 0 50px #000a;margin:16px 0}
+h1{margin:0 0 4px;font-size:30px;letter-spacing:3px;color:#7db4ff;text-align:center}
+h2{margin:16px 0 8px;font-size:14px;color:#8fb0e0;text-transform:uppercase;letter-spacing:1px}
+.sub{color:#6f86b3;font-size:13px;text-align:center;margin-bottom:8px}
+.btn{display:inline-block;background:#1c2a4a;border:1px solid #3a5a96;color:#dfe9ff;padding:10px 20px;border-radius:8px;font-size:15px;cursor:pointer;margin:4px 6px 4px 0;transition:.15s;user-select:none}
+.btn:hover{background:#2a4270;transform:translateY(-1px)}
+.btn.primary{background:#2c62d8;border-color:#5b8dff}
+.btn.primary:hover{background:#3c74ea}
+.btn.small{padding:5px 10px;font-size:12px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;text-align:center;padding:9px;border:1px solid #3a5a96;border-radius:8px;cursor:pointer;background:#101a33}
+.tab.on{background:#2c62d8;border-color:#5b8dff}
+.grid{display:flex;flex-wrap:wrap;gap:10px}
+.card{background:#101a33;border:1px solid #2c3f68;border-radius:10px;padding:12px;width:212px;cursor:pointer;transition:.15s;position:relative}
+.card:hover{border-color:#5b8dff;transform:translateY(-2px)}
+.card.sel{border-color:#7db4ff;background:#173055;box-shadow:0 0 14px #2c62d855}
+.card.lock{opacity:.38;cursor:not-allowed;filter:grayscale(.6)}
+.card.lock:hover{transform:none;border-color:#2c3f68}
+.card .nm{font-weight:600;font-size:15px;margin-bottom:4px}
+.card .st{font-size:12px;color:#9db8e8;line-height:1.55}
+.card .pk{font-size:12px;color:#ffd24d;margin-top:5px}
+.badge{position:absolute;top:8px;right:8px;background:#3a2440;border:1px solid #b060ff;color:#e2b8ff;font-size:11px;padding:2px 7px;border-radius:6px}
+.badge.cru{background:#243a44;border-color:#60c8ff;color:#aee2ff}
+.xpbar{height:10px;background:#101a33;border:1px solid #2c3f68;border-radius:6px;overflow:hidden;margin:6px 0}
+.xpbar>div{height:100%;background:linear-gradient(90deg,#2c62d8,#7db4ff)}
+.lvl{font-size:13px;color:#9db8e8;margin-bottom:10px}
+.slots{display:flex;gap:10px;margin:8px 0 14px}
+.slot{width:92px;height:92px;border:1px dashed #3a5a96;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:#8fb0e0;cursor:pointer;background:#0d1630}
+.slot.filled{border-style:solid;border-color:#7db4ff;color:#dfe9ff}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border:1px solid #2c3f68;border-radius:10px;margin-bottom:8px;background:#101a33}
+.mrow.done{border-color:#3f8f5f}
+.mrow.lock{opacity:.42;cursor:not-allowed}
+.hint{font-size:12px;color:#6f86b3;line-height:1.7;margin-top:10px}
+.stat{display:inline-block;background:#101a33;border:1px solid #2c3f68;border-radius:8px;padding:8px 14px;margin:4px}
+.stat b{color:#7db4ff}
+#tc{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}
+#tc .tb{position:fixed;pointer-events:auto;background:#101a33cc;border:1px solid #3a5a96;border-radius:12px;color:#dfe9ff;font-size:13px;padding:14px 18px;user-select:none;touch-action:none}
+#fireBtn{right:18px;bottom:96px;width:86px;height:86px;border-radius:50%;font-size:15px}
+#thrBtn{right:120px;bottom:20px}
+#dockBtn{right:18px;bottom:20px}
+#sl{right:18px;bottom:200px;display:flex;flex-direction:column;gap:6px}
+#sl .sb{padding:9px 12px;font-size:12px}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#16244a;border:1px solid #5b8dff;color:#dfe9ff;padding:9px 18px;border-radius:9px;font-size:14px;z-index:20;pointer-events:none;opacity:0;transition:opacity .3s}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+input[type=range]{flex:1}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="tc">
+  <div class="tb" id="fireBtn">ОГОНЬ</div>
+  <div class="tb" id="thrBtn">ТЯГА</div>
+  <div class="tb" id="dockBtn">СЕСТЬ</div>
+  <div class="tb" id="sl"><div class="sb">1</div><div class="sb">2</div><div class="sb">3</div></div>
+</div>
+
+<div class="screen on" id="scr-menu"><div class="panel">
+  <h1>КОСМИЧЕСКАЯ БИТВА</h1>
+  <div class="sub">Классы кораблей, 9 видов оружия и кампания из 6 миссий</div>
+  <div class="lvl" id="m-lvl"></div><div class="xpbar" id="m-xp"></div>
+  <div style="text-align:center;margin-top:14px">
+    <div class="btn primary" id="b-camp">КАМПАНИЯ</div>
+    <div class="btn" id="b-hang">АНГАР</div>
+  </div>
+  <h2>Управление</h2>
+  <div class="hint">WASD — движение · мышь — прицел · ЛКМ/пробел — огонь · 1–3 — оружие · Q — тяга · E — пересесть на союзника · Esc — пауза<br>Телефон: левая половина экрана — джойстик, правая — прицел и огонь; кнопки внизу экрана</div>
+  <div style="text-align:center;margin-top:10px"><div class="btn small" id="b-reset">Сбросить прогресс</div></div>
+</div></div>
+
+<div class="screen" id="scr-hangar"><div class="panel">
+  <div class="lvl" id="h-lvl"></div><div class="xpbar" id="h-xp"></div>
+  <div class="tabs"><div class="tab on" id="t-ships">Корабли</div><div class="tab" id="t-weap">Оружие</div></div>
+  <div id="h-body"></div>
+  <h2>Слоты оружия</h2>
+  <div class="slots" id="h-slots"></div>
+  <div id="h-next" class="hint"></div>
+  <div style="margin-top:10px"><div class="btn" id="h-back">В меню</div><div class="btn primary" id="h-go">ДАЛЕЕ → МИССИИ</div></div>
+</div></div>
+
+<div class="screen" id="scr-missions"><div class="panel">
+  <h2>Кампания</h2>
+  <div id="m-list"></div>
+  <div class="btn" id="ms-back">В ангар</div>
+</div></div>
+
+<div class="screen" id="scr-pause"><div class="panel">
+  <h1 style="font-size:22px">ПАУЗА</h1>
+  <div class="row"><span style="width:120px">Громкость</span><input type="range" id="p-vol" min="0" max="100" value="70"></div>
+  <div class="row"><label><input type="checkbox" id="p-auto" checked> Автоприцел на мобильных</label></div>
+  <div style="margin-top:10px"><div class="btn primary" id="p-res">Продолжить</div><div class="btn" id="p-menu">В меню</div></div>
+</div></div>
+
+<div class="screen" id="scr-death"><div class="panel">
+  <h1 style="font-size:24px;color:#ff6b6b">КОРАБЛЬ УНИЧТОЖЕН</h1>
+  <div id="d-stats" style="text-align:center;margin:12px 0"></div>
+  <div style="text-align:center"><div class="btn primary" id="d-retry">Заново</div><div class="btn" id="d-menu">В меню</div></div>
+</div></div>
+
+<div class="screen" id="scr-victory"><div class="panel">
+  <h1 style="font-size:24px;color:#7dff9b">ПОБЕДА</h1>
+  <div id="v-body" style="text-align:center;margin:10px 0"></div>
+  <div style="text-align:center"><div class="btn primary" id="v-next">Дальше</div><div class="btn" id="v-menu">В меню</div></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ===================== ДАННЫЕ =====================
+const WEAPONS=[
+ { id:'rail',    name:'Рельсотрон',      damage:25,  clip:10,  ammo:100,     energy:10,  rate:250,  speed:18, pierce:2 },
+ { id:'laser',   name:'Лазер',           damage:30,  clip:12,  ammo:Infinity,energy:20,  rate:200,  speed:30 },
+ { id:'impulse', name:'Импульсные пушки',damage:30,  clip:40,  ammo:Infinity,energy:50,  rate:200,  speed:18 },
+ { id:'plasma',  name:'Плазмопушка',     damage:70,  clip:30,  ammo:Infinity,energy:50,  rate:300,  speed:8 },
+ { id:'beam',    name:'Пучок плазмы',    damage:20,  clip:8,   ammo:Infinity,energy:40,  rate:400,  speed:19, ttl:30, count:5 },
+ { id:'rocket',  name:'Ракеты',          damage:150, clip:1,   ammo:10,      energy:200, rate:1000, speed:8,  splash:80, unlock: 2 },
+ { id:'volley',  name:'Ракетный залп',   damage:250, clip:5,   ammo:5,       energy:300, rate:1500, speed:8,  splash:100, count:3, unlock: 3 },
+ { id:'turbo',   name:'Турбулазер',      damage:40,  clip:120, ammo:Infinity,energy:40,  rate:150,  speed:35, overheat:20, unlock: 4 },
+ { id:'emi',     name:'ЭМИ-орудие',      damage:300, clip:1,   ammo:Infinity,energy:80,  rate:2000, speed:14, splash:150, cruiserOnly:true }
+];
+const WEXTRA={
+ rail:{reload:1500,color:'#9fd0ff'}, laser:{reload:1300,color:'#ff5a5a'},
+ impulse:{reload:1900,color:'#ffd24d'}, plasma:{reload:1700,color:'#a46bff',size:7},
+ beam:{reload:1500,color:'#66ffd9',ttlSec:.55}, rocket:{reload:2600,color:'#ffb060'},
+ volley:{reload:3400,color:'#ff8433'}, turbo:{reload:1700,color:'#ffe07a'},
+ emi:{reload:2800,color:'#7ae0ff',size:6}
+};
+const SHIPS=[
+ {id:'scout',name:'Разведчик',  hp:70, speed:250,slots:2,energy:240,regen:24,unlock:1,perk:'Быстрый и маневренный',color:'#5bd0ff'},
+ {id:'storm',name:'Штурмовик',  hp:120,speed:200,slots:2,energy:220,regen:20,unlock:2,perk:'Сбалансированный боец',color:'#7dff9b'},
+ {id:'dread',name:'Дредноут',   hp:190,speed:150,slots:3,energy:300,regen:15,unlock:4,dmgTaken:.8,cruiser:true,perk:'−20% получаемого урона, может ставить ЭМИ-орудие',color:'#ff9d5b'},
+ {id:'inter',name:'Перехватчик',hp:90, speed:230,slots:2,energy:230,regen:22,unlock:5,dmgMul:1.2,perk:'+20% наносимого урона',color:'#ff6b9d'},
+ {id:'bast', name:'Бастион',    hp:240,speed:130,slots:3,energy:320,regen:13,unlock:9,regenHp:1.5,cruiser:true,perk:'Регенерация 1.5 хп/с, может ставить ЭМИ-орудие',color:'#c0a4ff'}
+];
+const MISSIONS=[
+ {name:'Штурм',desc:'Уничтожьте вражеский патруль',type:'assault',n:4},
+ {name:'Волны',desc:'Отбейте 3 волны противника',type:'waves',waves:[3,4,5]},
+ {name:'Оборона конвоя',desc:'Защитите транспорт 75 секунд',type:'escort',time:75},
+ {name:'Астероидное поле',desc:'Разберитесь с врагами среди камней',type:'asteroids',n:5,rocks:14},
+ {name:'Большой бой',desc:'Ваша эскадра против вражеской',type:'fleet',n:7,allies:3},
+ {name:'Босс «Титан»',desc:'Победите Титана и его дронов',type:'boss'}
+];
+// ===================== СОХРАНЕНИЕ =====================
+const SK='spaceBattleSave_v4';
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SK));if(s&&s.level)return s;}catch(e){}
+ return {level:1,xp:0,done:{},vol:70,autoAim:true,sel:{ship:'scout',weapons:['laser']}};}
+let save=loadSave();
+function store(){localStorage.setItem(SK,JSON.stringify(save));}
+function xpNeed(l){return 100+(l-1)*70;}
+function addXp(n){save.xp+=n;const ups=[];while(save.xp>=xpNeed(save.level)){save.xp-=xpNeed(save.level);save.level++;ups.push(save.level);}store();return ups;}
+function wUnlocked(w){return !w.unlock||save.level>=w.unlock;}
+function sUnlocked(s){return !s.unlock||save.level>=s.unlock;}
+function WbyId(id){for(const w of WEAPONS)if(w.id===id)return w;return null;}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,2200);}
+// ===================== ЗВУК =====================
+let actx=null,gm=null;
+function ensureAudio(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();gm=actx.createGain();gm.gain.value=(save.vol||70)/100;gm.connect(actx.destination);}}
+const sndCache={};
+function synthFx(name){
+if(!actx)return;const t=actx.currentTime;
+ if(name==='explosion'||name==='boom'){
+  const dur=.5,buf=actx.createBuffer(1,actx.sampleRate*dur,actx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const s=actx.createBufferSource(),g=actx.createGain(),fl=actx.createBiquadFilter();
+  fl.type='lowpass';fl.frequency.value=500;g.gain.value=.5*(save.vol||70)/100;
+  s.buffer=buf;s.connect(fl);fl.connect(g);g.connect(actx.destination);s.start();return;
+ }
+ if(name==='hit'){const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=220;
+  g.gain.setValueAtTime(.15*(save.vol||70)/100,t);g.gain.exponentialRampToValueAtTime(.001,t+.08);
+  o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.08);return;}
+ const o=actx.createOscillator(),g=actx.createGain();
+ o.type=name==='laser'?'sawtooth':'square';
+ o.frequency.setValueAtTime(name==='laser'?900:600,t);
+ o.frequency.exponentialRampToValueAtTime(150,t+.15);
+ g.gain.setValueAtTime(.25*(save.vol||70)/100,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);
+ o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.15);
+}
+function snd(name){
+ const fmap={laser:'laser',shot:'shot',rocket:'rocket',rail:'shot',impulse:'shot',plasma:'shot',beam:'laser',turbo:'laser',emi:'rocket',volley:'rocket'};
+ const f=fmap[name];
+ if(f){try{
+  if(!sndCache[f])sndCache[f]=new Audio('sounds/'+f+'.mp3');
+  const a=sndCache[f];
+  if(!a._err){a.onerror=()=>{a._err=true;synthFx(name);};a.currentTime=0;a.volume=(save.vol||70)/100;a.play().catch(()=>{});return;}
+ }catch(e){}}
+ synthFx(name);
+}
+// ===================== ЭКРАНЫ =====================
+let curScr='scr-menu';
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));if(id)document.getElementById(id).classList.add('on');curScr=id||'';}
+function xpHtml(el){const n=xpNeed(save.level),p=Math.min(100,save.xp/n*100);
+ document.getElementById(el+'-lvl').textContent='Пилот: уровень '+save.level+' · опыт '+save.xp+'/'+n;
+ document.getElementById(el+'-xp').innerHTML='<div style="width:'+p+'%"></div>';}
+// --- ангар ---
+let hTab='ships';
+function selWeapons(){return save.sel.weapons.map(WbyId).filter(Boolean);}
+function renderHangar(){
+ xpHtml('h');const body=document.getElementById('h-body');
+ if(hTab==='ships'){
+  body.innerHTML='<div class="grid" id="g-ships"></div>';
+  const g=document.getElementById('g-ships');
+  SHIPS.forEach(s=>{const un=sUnlocked(s);
+   const d=document.createElement('div');d.className='card'+(save.sel.ship===s.id?' sel':'')+(un?'':' lock');
+   d.innerHTML='<div class="nm">'+s.name+'</div><div class="st">Корпус: '+s.hp+'<br>Скорость: '+s.speed+'<br>Слотов: '+s.slots+'<br>Энергия: '+s.energy+'</div><div class="pk">'+s.perk+'</div>'+(un?'':'<div class="badge">УР. '+s.unlock+'</div>');
+   if(un)d.onclick=()=>{save.sel.ship=s.id;validateSel();store();renderHangar();};
+   g.appendChild(d);});
+ }else{
+  body.innerHTML='<div class="grid" id="g-weap"></div>';
+  const g=document.getElementById('g-weap');
+  WEAPONS.forEach(w=>{const un=wUnlocked(w);const cr=w.cruiserOnly&&!SHIPS.find(s=>s.id===save.sel.ship&&s.cruiser);
+   const d=document.createElement('div');d.className='card'+(un&&!cr?'':' lock');
+   const ammoTxt=w.ammo===Infinity?'∞':'бесконечно'===w.ammo?'∞':w.ammo;
+   d.innerHTML='<div class="nm">'+w.name+'</div><div class="st">Урон: '+w.damage+'<br>Темп: '+(1000/w.rate).toFixed(1)+'/с · Энергия: '+w.energy+'<br>Магазин: '+w.clip+' · Боезапас: '+(w.ammo===Infinity?'∞':w.ammo)+(w.splash?'<br>Урон по площади: '+w.splash:'')+(w.pierce?'<br>Прошивает: '+w.pierce:'')+(w.overheat?'<br>Перегрев: есть':'')+'</div>'+(un?'':(cr?'<div class="badge cru">Крейсер</div>':'<div class="badge">УР. '+w.unlock+'</div>'));
+   if(un)d.onclick=()=>{
+    if(w.cruiserOnly&&!SHIPS.find(s=>s.id===save.sel.ship&&s.cruiser)){toast('ЭМИ-орудие ставится только на крейсеры');return;}
+    if(save.sel.weapons.includes(w.id)){save.sel.weapons=save.sel.weapons.filter(x=>x!==w.id);}
+    else{const slots=SHIPS.find(s=>s.id===save.sel.ship).slots;
+     if(save.sel.weapons.length>=slots){toast('Слоты заполнены — уберите одно из оружий');return;}
+     save.sel.weapons.push(w.id);}
+    store();renderHangar();renderSlots();};
+   g.appendChild(d);});
+ }
+ renderSlots();
+ const nxt=[];SHIPS.forEach(s=>{if(s.unlock>save.level)nxt.push(s.name+' (ур. '+s.unlock+')');});
+ WEAPONS.forEach(w=>{if(w.unlock>save.level)nxt.push(w.name+' (ур. '+w.unlock+')');});
+ document.getElementById('h-next').textContent='Откроется позже: '+nxt.join(', ');
+}
+function renderSlots(){
+ const el=document.getElementById('h-slots');const sh=SHIPS.find(s=>s.id===save.sel.ship);el.innerHTML='';
+ for(let i=0;i<sh.slots;i++){
+  const d=document.createElement('div');d.className='slot'+(save.sel.weapons[i]?' filled':'');
+  const w=save.sel.weapons[i]?WbyId(save.sel.weapons[i]):null;
+  d.textContent=w?w.name:'Слот '+(i+1)+'\u2014 пуст';
+  if(w)d.onclick=()=>{save.sel.weapons.splice(i,1);store();renderHangar();};
+  el.appendChild(d);}
+}
+function validateSel(){
+ const sh=SHIPS.find(s=>s.id===save.sel.ship);
+ save.sel.weapons=save.sel.weapons.filter(id=>{const w=WbyId(id);return w&&wUnlocked(w)&&(!w.cruiserOnly||sh.cruiser);}).slice(0,sh.slots);
+ if(!save.sel.weapons.length)save.sel.weapons.push('laser');
+}
+// --- миссии ---
+function renderMissions(){
+ const el=document.getElementById('m-list');el.innerHTML='';
+ MISSIONS.forEach((m,i)=>{
+  const locked=i>0&&!save.done[i-1];
+  const d=document.createElement('div');d.className='mrow'+(save.done[i]?' done':'')+(locked?' lock':'');
+  d.innerHTML='<div><b>'+m.name+'</b><div style="font-size:12px;color:#8fb0e0">'+m.desc+'</div></div>'+(save.done[i]?'<span style="color:#7dff9b">✔ пройдена</span>':locked?'<span style="color:#8fb0e0;font-size:12px">нужна предыдущая</span>':'<div class="btn primary small">В БОЙ</div>');
+  if(!locked)d.querySelector('.btn')&&(d.onclick=()=>startBattle(i));
+  el.appendChild(d);});
+}
+// ===================== ЗВУКИ: ярлыки =====================
+function vibrate(ms){if(navigator.vibrate)navigator.vibrate(ms);}
+// ===================== БОЙ =====================
+let B=null;
+const keys={};let mouse={x:0,y:0,down:false};
+let joy=null; // {id,ox,oy,x,y}
+function touchUI(on){document.getElementById('tc').style.display=on?'block':'none';}
+function isTouch(){return 'ontouchstart' in window;}
+function startBattle(mi){
+ validateSel();
+ const sh=SHIPS.find(s=>s.id===save.sel.ship);
+ const ws=[];
+ save.sel.weapons.forEach(id=>{const w=WbyId(id);const x=WEXTRA[w.id];
+  ws.push({def:w,clipLeft:w.clip,reserve:w.ammo,reloading:0,fireCd:0});});
+ B={mi,t:0,over:false,won:false,kills:0,shots:0,hits:0,combo:0,comboT:0,score:0,
+  player:{x:W/2,y:H*.72,a:-Math.PI/2,vx:0,vy:0,hp:sh.hp,maxHp:sh.hp,speed:sh.speed,
+   energy:sh.energy,maxE:sh.energy,regen:sh.regen,regenHp:sh.regenHp||0,dmgTaken:sh.dmgTaken||1,
+   dmgMul:sh.dmgMul||1,cruiser:!!sh.cruiser,weapons:ws,cur:0,heat:0,overheated:false,thrust:false,fireHeld:false,
+   color:sh.color,inv:1},
+  enemies:[],allies:[],bullets:[],parts:[],floats:[],medkits:[],rocks:[],
+  transport:null,transT:0,wave:0,waveT:0,boss:null,bossPhase:0,shake:0,flash:0,spawnT:0};
+ const M=MISSIONS[mi];
+ if(M.type==='assault'){for(let i=0;i<M.n;i++)spawnEnemy();}
+ if(M.type==='waves'){B.wave=0;spawnWave(M.waves[0]);}
+ if(M.type==='escort'){B.transport={x:W/2,y:H/2,a:Math.PI/2,hp:150,maxHp:150,r:26,transport:true};
+  B.transT=M.time;spawnEnemy();spawnEnemy();}
+ if(M.type==='asteroids'){for(let i=0;i<M.rocks;i++)B.rocks.push({x:Math.random()*W,y:Math.random()*H,r:18+Math.random()*26,vx:(Math.random()-.5)*40,vy:(Math.random()-.5)*40,hp:40+Math.random()*60,maxHp:100});for(let i=0;i<M.n;i++)spawnEnemy();}
+ if(M.type==='fleet'){for(let i=0;i<M.allies;i++)spawnAlly();for(let i=0;i<M.n;i++)spawnEnemy();}
+ if(M.type==='boss'){B.boss={x:W/2,y:H*.2,a:Math.PI/2,hp:1400,maxHp:1400,r:46,fireCd:1500,phase:0,boss:true,name:'ТИТАН'};B.enemies.push(B.boss);}
+ touchUI(isTouch());
+ show(null);
+}
+function spawnEnemy(){
+ const side=Math.floor(Math.random()*4);let x,y;
+ if(side===0){x=Math.random()*W;y=-30;}else if(side===1){x=Math.random()*W;y=H+30;}
+ else if(side===2){x=-30;y=Math.random()*H;}else{x=W+30;y=Math.random()*H;}
+ B.enemies.push({x,y,a:Math.atan2(H/2-y,W/2-x),hp:60,maxHp:60,r:14,speed:110+Math.random()*40,fireCd:600+Math.random()*800,color:'#ff6b6b',isDrone:false});
+}
+function spawnAlly(){
+ B.allies.push({x:W/2+(Math.random()-.5)*300,y:H*.85,a:-Math.PI/2,hp:100,maxHp:100,r:14,speed:150,fireCd:500+Math.random()*500,color:'#7dff9b'});
+}
+function spawnWave(n){for(let i=0;i<n;i++)spawnEnemy();}
+// --- стрельба ---
+function curW(){return B.player.weapons[B.player.weapons.length-1<B.player.cur?B.player.weapons.length-1:B.player.cur]||B.player.weapons[0];}
+function selectSlot(i){if(B&&B.player.weapons[i])B.player.cur=i;}
+function tryFire(){
+ const p=B.player;const w=p.weapons[p.cur];if(!w)return;
+ const d=w.def,x=WEXTRA[d.id]||{};
+ if(w.reloading>0||w.fireCd>0)return;
+ if(d.overheat&&p.overheated)return;
+ if(p.energy<d.energy){return;}
+ if(w.reserve!==Infinity&&w.clipLeft<=0)return;
+ // расход
+ p.energy-=d.energy;w.clipLeft--;w.fireCd=d.rate;B.shots+=d.count||1;
+ if(d.id==='turbo'){p.heat+=d.overheat;if(p.heat>=100){p.overheated=true;toast('Турбулазер перегрет');}}
+ if(w.clipLeft<=0){w.reloading=x.reload||1200;if(w.reserve!==Infinity)w.reserve=Math.max(0,w.reserve-0);}
+ const dmg=d.damage*p.dmgMul;
+ const spread=.14;
+ for(let i=0;i<(d.count||1);i++){
+  let ang=p.a+(d.count>1?(i-(d.count-1)/2)*spread:0);
+  const sp=d.speed*30;
+  const bl={x:p.x+Math.cos(p.a)*18,y:p.y+Math.sin(p.a)*18,vx:Math.cos(ang)*sp+p.vx*.3,vy:Math.sin(ang)*sp+p.vy*.3,
+   dmg:dmg,friendly:true,r:d.splash?6:3,color:x.color||'#fff',pierce:d.pierce||0,hits:0,
+   ttl:x.ttlSec||4,homing:!!(d.id==='rocket'||d.id==='volley'),splash:d.splash||0,size:x.size||3};
+  if(d.id==='volley')bl.ttl=6;
+  B.bullets.push(bl);}
+ snd(d.id==='rail'?'rail':d.id==='turbo'?'turbo':d.id==='emi'?'emi':d.id);
+ vibrate(12);
+}
+// --- урон ---
+function damage(e,dmg,fromPlayer){
+ e.hp-=dmg;
+ if(fromPlayer){B.hits++;B.combo++;B.comboT=3;B.score+=Math.round(dmg*(1+Math.min(4,B.combo)*.25));
+  B.floats.push({x:e.x,y:e.y-20,txt:Math.round(dmg),life:.7,color:'#ffd24d'});}
+ snd('hit');
+ if(e.hp<=0){
+  e.dead=true;
+  boom(e.x,e.y,e.r);
+  if(fromPlayer){B.kills++;B.comboT=3;
+   if(Math.random()<.25)B.medkits.push({x:e.x,y:e.y,life:12});}
+ }
+}
+function boom(x,y,r){
+ for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,s=40+Math.random()*160;
+  B.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.4+Math.random()*.5,color:Math.random()<.5?'#ffb060':'#ff5a3c'});}
+ B.shake=Math.min(14,B.shake+6);snd('boom');
+}
+function splashDamage(x,y,r,dmg,friendly){
+ const hit=(arr)=>arr.forEach(e=>{const dd=Math.hypot(e.x-x,e.y-y);if(dd<r+e.r)damage(e,dmg*(1-dd/(r+e.r)*.5),friendly);});
+ hit(B.enemies);if(B.boss&&!B.enemies.includes(B.boss))hit([B.boss]);
+ if(!friendly&&Math.hypot(B.player.x-x,B.player.y-y)<r+14)hurtPlayer(dmg*.5);
+ B.rocks.forEach(k=>{if(Math.hypot(k.x-x,k.y-y)<r+k.r){k.hp-=dmg*.5;}});
+}
+function hurtPlayer(dmg){
+ const p=B.player;if(p.inv>0)return;
+ dmg*=p.dmgTaken;p.hp-=dmg;B.flash=.35;B.shake=Math.min(16,B.shake+8);vibrate(80);
+ B.floats.push({x:p.x,y:p.y-26,txt:'-'+Math.round(dmg),life:.7,color:'#ff6b6b'});
+ if(p.hp<=0&&!B.over){B.over=true;endBattle(false);}
+}
+function endBattle(won){
+ B.over=true;B.won=won;touchUI(false);
+ let ups=[];let gained=0;
+ if(won){gained=60+30*(B.mi+1);ups=addXp(gained+12*B.kills);save.done[B.mi]=true;store();}
+ else{const t=Math.round(B.t);document.getElementById('d-stats').innerHTML=
+  '<div class="stat">Убийств: <b>'+B.kills+'</b></div><div class="stat">Время: <b>'+t+' с</b></div><div class="stat">Точность: <b>'+(B.shots?Math.round(B.hits/B.shots*100):0)+'%</b></div>'+
+  '<div class="hint" style="text-align:center;margin-top:8px">Прогресс сохранён: уровень '+save.level+', опыт '+save.xp+'/'+xpNeed(save.level)+'</div>';
+  show('scr-death');return;}
+ let unlockTxt='';
+ ups.forEach(l=>{SHIPS.forEach(s=>{if(s.unlock===l)unlockTxt+=s.name+' ';});WEAPONS.forEach(w=>{if(w.unlock===l)unlockTxt+=w.name+' ';});});
+ document.getElementById('v-body').innerHTML=
+  '<div class="stat">Опыт: <b>+'+(gained+12*B.kills)+'</b></div><div class="stat">Убийств: <b>'+B.kills+'</b></div><div class="stat">Очки: <b>'+B.score+'</b></div>'+
+  (unlockTxt?'<div style="margin-top:10px;color:#ffd24d">Открыто: '+unlockTxt+'</div>':'');
+ B.nextMi=(B.mi+1<MISSIONS.length)?B.mi+1:null;
+ show('scr-victory');
+}
+// ===================== ОБНОВЛЕНИЕ =====================
+function update(dt){
+ if(!B||B.over||B.paused)return;
+ const p=B.player;B.t+=dt;
+ // управление
+ let ax=0,ay=0;
+ if(keys['w'])ay-=1;if(keys['s'])ay+=1;if(keys['a'])ax-=1;if(keys['d'])ax+=1;
+ if(joy){ax+=joy.dx;ay+=joy.dy;}
+ const m=Math.hypot(ax,ay);if(m>1){ax/=m;ay/=m;}
+ const sp=p.speed*(p.thrust?1.55:1);
+ p.vx=ax*sp;p.vy=ay*sp;
+ p.x=Math.max(14,Math.min(W-14,p.x+p.vx*dt));p.y=Math.max(14,Math.min(H-14,p.y+p.vy*dt));
+ // прицел
+ if(!isTouch()){p.a=Math.atan2(mouse.y-p.y,mouse.x-p.x);}
+ else if(joy===null&&lastTouch){p.a=Math.atan2(lastTouch.y-p.y,lastTouch.x-p.x);}
+ // автоприцел
+ if(isTouch()&&save.autoAim&&B.enemies.length){
+  let best=null,bd=1e9;B.enemies.forEach(e=>{const dd=Math.hypot(e.x-p.x,e.y-p.y);if(dd<bd){bd=dd;best=e;}});
+  if(best&&bd<420){const ta=Math.atan2(best.y-p.y,best.x-p.x);let diff=ta-p.a;while(diff>Math.PI)diff-=2*Math.PI;while(diff<-Math.PI)diff+=2*Math.PI;p.a+=Math.max(-6*dt,Math.min(6*dt,diff));B.aimE=best;}
+  else B.aimE=null;
+ }else B.aimE=null;
+ // огонь
+ const wantFire=(!isTouch()&&mouse.down)||keys[' ']||touchFire;
+ if(wantFire)tryFire();
+ // перезарядка/энергия/тепло
+ p.weapons.forEach(w=>{if(w.fireCd>0)w.fireCd-=dt*1000;
+  if(w.reloading>0){w.reloading-=dt*1000;
+   if(w.reloading<=0){const need=w.def.clip;const take=w.reserve===Infinity?need:Math.min(need,w.reserve);w.clipLeft=take;if(w.reserve!==Infinity)w.reserve-=take;}}});
+ p.energy=Math.min(p.maxE,p.energy+p.regen*dt);
+ p.heat=Math.max(0,p.heat-25*dt);if(p.overheated&&p.heat<30)p.overheated=false;
+ if(p.regenHp)p.hp=Math.min(p.maxHp,p.hp+p.regenHp*dt);
+ if(p.inv>0)p.inv-=dt;
+ if(B.comboT>0){B.comboT-=dt;if(B.comboT<=0)B.combo=0;}
+ if(B.flash>0)B.flash-=dt;if(B.shake>0)B.shake=Math.max(0,B.shake-dt*30);
+ // союзники
+ B.allies.forEach(a=>{aiMove(a,p,dt,false);
+  if(a.fireCd>0)a.fireCd-=dt*1000;
+  if(a.fireCd<=0){a.fireCd=700;const t=nearest(a,B.enemies);if(t&&Math.hypot(t.x-a.x,t.y-a.y)<520){
+   const ang=Math.atan2(t.y-a.y,t.x-a.x);B.bullets.push({x:a.x,y:a.y,vx:Math.cos(ang)*500,vy:Math.sin(ang)*500,dmg:10,friendly:true,r:3,color:'#7dff9b',ttl:3,size:3});}}});
+ // враги
+ B.enemies.slice().forEach(e=>{if(e.dead)return;aiMove(e,p,dt,true);
+  if(e.fireCd>0)e.fireCd-=dt*1000;
+  if(e.fireCd<=0){e.fireCd=900+Math.random()*700;const dd=Math.hypot(p.x-e.x,p.y-e.y);
+   if(dd<560){const ang=Math.atan2(p.y-e.y,p.x-e.x);B.bullets.push({x:e.x,y:e.y,vx:Math.cos(ang)*380,vy:Math.sin(ang)*380,dmg:9,friendly:false,r:3,color:'#ff8a8a',ttl:3,size:3});}}});
+ // босс
+ if(B.boss&&!B.boss.dead){
+  const b=B.boss;b.fireCd-=dt*1000;
+  b.x+=Math.cos(B.t*.5)*40*dt;b.y=H*.2+Math.sin(B.t*.7)*30;
+  if(b.fireCd<=0){b.fireCd=1200;
+   for(let i=-2;i<=2;i++){const ang=Math.atan2(p.y-b.y,p.x-b.x)+i*.2;
+    B.bullets.push({x:b.x,y:b.y,vx:Math.cos(ang)*420,vy:Math.sin(ang)*420,dmg:14,friendly:false,r:4,color:'#ff9d5b',ttl:3,size:4});}}
+  const frac=b.hp/b.maxHp;
+  if(frac<.66&&b.phase<1){b.phase=1;spawnDrones(3);toast('Титан выпускает дронов!');}
+  if(frac<.33&&b.phase<2){b.phase=2;spawnDrones(4);toast('Титан выпускает дронов!');}
+ }
+ // пули
+ B.bullets=B.bullets.filter(bl=>{
+  if(bl.homing){const tgt=nearest(bl,B.enemies.filter(e=>!e.dead));
+   if(tgt){const ta=Math.atan2(tgt.y-bl.y,tgt.x-bl.x);const ca=Math.atan2(bl.vy,bl.vx);let diff=ta-ca;
+    while(diff>Math.PI)diff-=2*Math.PI;while(diff<-Math.PI)diff+=2*Math.PI;
+    const na=ca+Math.max(-3*dt,Math.min(3*dt,diff));const s=Math.hypot(bl.vx,bl.vy);
+    bl.vx=Math.cos(na)*s;bl.vy=Math.sin(na)*s;}}
+  bl.x+=bl.vx*dt;bl.y+=bl.vy*dt;bl.ttl-=dt;
+  if(bl.x<-40||bl.x>W+40||bl.y<-40||bl.y>H+40||bl.ttl<=0)return false;
+  if(bl.friendly){
+   for(let i=0;i<B.enemies.length;i++){const e=B.enemies[i];if(e.dead)continue;
+    if(Math.hypot(e.x-bl.x,e.y-bl.y)<e.r+bl.size){hitTarget(e,bl);return bl.pierce-- >0;}}
+   const b2=B.boss;if(b2&&!b2.dead&&Math.hypot(b2.x-bl.x,b2.y-bl.y)<b2.r+bl.size){hitTarget(b2,bl);return false;}
+   for(let i=0;i<B.rocks.length;i++){const k=B.rocks[i];
+    if(Math.hypot(k.x-bl.x,k.y-bl.y)<k.r+bl.size){k.hp-=bl.dmg;if(k.hp<=0){boom(k.x,k.y,k.r);}return false;}}
+  }else{
+   if(Math.hypot(p.x-bl.x,p.y-bl.y)<14+bl.size){hurtPlayer(bl.dmg);return false;}
+   B.allies.forEach(a=>{if(Math.hypot(a.x-bl.x,a.y-bl.y)<a.r+bl.size){a.hp-=bl.dmg;bl.ttl=0;}});
+  }
+  return true;});
+ // астероиды
+ B.rocks=B.rocks.filter(k=>{k.x+=k.vx*dt;k.y+=k.vy*dt;
+  if(k.x<k.r||k.x>W-k.r)k.vx*=-1;if(k.y<k.r||k.y>H-k.r)k.vy*=-1;
+  if(Math.hypot(k.x-p.x,k.y-p.y)<k.r+14)hurtPlayer(20*dt*10);
+  if(k.hp<=0)return false;return true;});
+ // транспорт
+ if(B.transport){
+  B.transT-=dt;B.transport.y-=12*dt;if(B.transport.y<80)B.transport.y=80;
+  if(B.transport.hp<=0){endBattle(false);return;}
+  if(B.transT<=0){endBattle(true);return;}
+ }
+ // аптечки
+ B.medkits=B.medkits.filter(md=>{md.life-=dt;
+  if(Math.hypot(md.x-p.x,md.y-p.y)<24){p.hp=Math.min(p.maxHp,p.hp+15);return false;}
+  return md.life>0;});
+ // частицы/цифры
+ B.parts=B.parts.filter(pt=>{pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.life-=dt;return pt.life>0;});
+ B.floats=B.floats.filter(f=>{f.y-=30*dt;f.life-=dt;return f.life>0;});
+ // миссии: условия
+ const M=MISSIONS[B.mi];
+ if(M.type==='assault'||M.type==='asteroids'||M.type==='fleet'){if(!B.enemies.filter(e=>!e.dead).length&&!B.boss)endBattle(true);}
+ if(M.type==='waves'){B.enemies=B.enemies.filter(e=>!e.dead);
+  if(!B.enemies.length){B.wave++;if(B.wave<M.waves.length)spawnWave(M.waves[B.wave]);else endBattle(true);}}
+ if(M.type==='boss'){if(B.boss&&B.boss.dead&&!B.enemies.filter(e=>!e.dead).length)endBattle(true);}
+}
+function spawnDrones(n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2;
+ B.enemies.push({x:B.boss.x+Math.cos(a)*70,y:B.boss.y+Math.sin(a)*70,a,hp:30,maxHp:30,r:10,speed:200,fireCd:800,color:'#ffb060',isDrone:true});}}
+function nearest(o,arr){let best=null,bd=1e9;arr.forEach(e=>{if(e.dead)return;const dd=Math.hypot(e.x-o.x,e.y-o.y);if(dd<bd){bd=dd;best=e;}});return best;}
+function hitTarget(e,bl){
+ if(bl.splash){splashDamage(bl.x,bl.y,bl.splash,bl.dmg,true);bl.pierce=0;return;}
+ damage(e,bl.dmg,true);
+ for(let i=0;i<6;i++)B.parts.push({x:bl.x,y:bl.y,vx:(Math.random()-.5)*120,vy:(Math.random()-.5)*120,life:.25,color:'#ffd24d'});
+ if(bl.pierce>0)bl.pierce--;else bl.ttl=0;
+}
+function aiMove(e,pl,dt,isEnemy){
+ const t=isEnemy?pl:nearest(e,B.enemies);
+ if(!t)return;
+ const dd=Math.hypot(t.x-e.x,t.y-e.y);
+ const ang=Math.atan2(t.y-e.y,t.x-e.x);
+ const want=dd>260?ang:ang+Math.PI/2.2;
+ e.a=want;const s=e.speed;
+ e.x+=Math.cos(want)*s*dt;e.y+=Math.sin(want)*s*dt;
+ e.x=Math.max(10,Math.min(W-10,e.x));e.y=Math.max(10,Math.min(H-10,e.y));
+}
+// ===================== ОТРИСОВКА =====================
+const stars=[];for(let i=0;i<140;i++)stars.push({x:Math.random()*3000,y:Math.random()*2000,r:Math.random()*1.4+.4});
+function drawShip(x,y,a,r,color){
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);
+ ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(r*1.6,0);ctx.lineTo(-r,r*.8);ctx.lineTo(-r*.4,0);ctx.lineTo(-r,-r*.8);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#0b1226';ctx.beginPath();ctx.arc(r*.2,0,r*.3,0,7);ctx.fill();ctx.restore();
+}
+function hpBar(x,y,frac,w){ctx.fillStyle='#000000aa';ctx.fillRect(x-w/2,y-4,w,4);
+ ctx.fillStyle=frac>.5?'#4dff7a':frac>.25?'#ffd24d':'#ff4d4d';ctx.fillRect(x-w/2,y-4,w*Math.max(0,frac),4);}
+function draw(){
+ ctx.fillStyle='#05070f';ctx.fillRect(0,0,W,H);
+ if(!B){return;}
+ ctx.save();
+ if(B.shake)ctx.translate((Math.random()-.5)*B.shake,(Math.random()-.5)*B.shake);
+ // звёзды
+ ctx.fillStyle='#ffffff';stars.forEach(s=>{const sx=s.x%(W+40)-20,sy=s.y%(H+40)-20;ctx.globalAlpha=.5;ctx.fillRect(sx,sy,s.r,s.r);});ctx.globalAlpha=1;
+ // камни
+ B.rocks.forEach(k=>{ctx.fillStyle='#5a6478';ctx.beginPath();ctx.arc(k.x,k.y,k.r,0,7);ctx.fill();
+  ctx.fillStyle='#414a5c';ctx.beginPath();ctx.arc(k.x-k.r*.3,k.y-k.r*.25,k.r*.55,0,7);ctx.fill();
+  if(k.hp<100)hpBar(k.x,k.y-k.r-6,Math.max(0,k.hp/100),k.r*2);});
+ // аптечки
+ B.medkits.forEach(md=>{ctx.fillStyle='#4dff7a';ctx.fillRect(md.x-7,md.y-2,14,4);ctx.fillRect(md.x-2,md.y-7,4,14);});
+ // транспорт
+ if(B.transport){const t=B.transport;drawShip(t.x,t.y,t.a,t.r,'#5bd0ff');ctx.fillStyle='#5bd0ff';ctx.font='11px monospace';ctx.fillText('ТРАНСПОРТ',t.x-34,t.y-30);hpBar(t.x,t.y-t.r-8,t.hp/t.maxHp,50);}
+ // союзники
+ B.allies.forEach(a=>{if(a.hp>0){drawShip(a.x,a.y,a.a,a.r,a.color);hpBar(a.x,a.y-a.r-8,a.hp/a.maxHp,34);}});
+ // враги
+ B.enemies.forEach(e=>{if(e.dead)return;drawShip(e.x,e.y,e.a,e.r,e.color);
+  if(e.hp<e.maxHp)hpBar(e.x,e.y-e.r-8,e.hp/e.maxHp,30);});
+ // босс
+ if(B.boss&&!B.boss.dead){const b=B.boss;drawShip(b.x,b.y,b.a,b.r,'#ff5a3c');
+  ctx.fillStyle='#16244a';ctx.fillRect(W/2-220,14,440,16);
+  ctx.fillStyle='#ff5a3c';ctx.fillRect(W/2-218,16,436*(b.hp/b.maxHp),12);
+  ctx.fillStyle='#dfe9ff';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('ТИТАН',W/2,44);ctx.textAlign='left';}
+ // игрок
+ const p=B.player;drawShip(p.x,p.y,p.a,16,p.color);
+ hpBar(p.x,p.y-26,p.hp/p.maxHp,44);
+ if(B.aimE){ctx.strokeStyle='#7db4ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(B.aimE.x,B.aimE.y,B.aimE.r+7,0,7);ctx.stroke();}
+ // пули
+ B.bullets.forEach(bl=>{ctx.fillStyle=bl.color;ctx.beginPath();ctx.arc(bl.x,bl.y,bl.size,0,7);ctx.fill();});
+ // частицы
+ B.parts.forEach(pt=>{ctx.globalAlpha=Math.max(0,pt.life*2);ctx.fillStyle=pt.color;ctx.fillRect(pt.x-1.5,pt.y-1.5,3,3);});ctx.globalAlpha=1;
+ B.floats.forEach(f=>{ctx.globalAlpha=Math.max(0,f.life*1.5);ctx.fillStyle=f.color;ctx.font='bold 13px monospace';ctx.fillText(f.txt,f.x,f.y);});ctx.globalAlpha=1;
+ ctx.restore();
+ drawHUD();
+ if(B.flash>0){ctx.fillStyle='rgba(255,60,60,'+(B.flash*.5)+')';ctx.fillRect(0,0,W,H);}
+}
+function drawHUD(){
+ const p=B.player;
+ // корпус + энергия
+ ctx.fillStyle='#00000066';ctx.fillRect(12,H-64,210,52);
+ ctx.fillStyle='#cfe3ff';ctx.font='11px monospace';
+ ctx.fillText('КОРПУС',20,H-48);ctx.fillText('ЭНЕРГИЯ',20,H-26);
+ ctx.fillStyle='#222c40';ctx.fillRect(80,H-56,130,10);
+ ctx.fillStyle=p.hp/p.maxHp>.5?'#4dff7a':p.hp/p.maxHp>.25?'#ffd24d':'#ff4d4d';
+ ctx.fillRect(80,H-56,130*Math.max(0,p.hp/p.maxHp),10);
+ ctx.fillStyle='#222c40';ctx.fillRect(80,H-34,130,10);
+ ctx.fillStyle='#7ae0ff';ctx.fillRect(80,H-34,130*(p.energy/p.maxE),10);
+ ctx.fillStyle=p.thrust?'#7dff9b':'#6f86b3';ctx.fillText(p.thrust?'ТЯГА: ВКЛ':'ТЯГА: ВЫКЛ',20,H-8);
+ // слоты оружия
+ const n=p.weapons.length,sz=54,gap=8;let x=W-14-n*(sz+gap)+gap;const y=H-14-sz;
+ p.weapons.forEach((w,i)=>{
+  ctx.fillStyle=i===p.cur?'#2a3c5e':'#1a2234';ctx.fillRect(x,y,sz,sz);
+  ctx.strokeStyle=i===p.cur?'#7db4ff':'#3a4a6a';ctx.strokeRect(x,y,sz,sz);
+  const rel=w.reloading>0;
+  ctx.fillStyle='#7db4ff';
+  if(rel)ctx.fillRect(x,y+sz-5,sz*(1-w.reloading/(WEXTRA[w.def.id].reload||1200)),5);
+  ctx.fillStyle='#cfe3ff';ctx.font='11px monospace';
+  ctx.fillText((i+1)+'',x+5,y+14);
+  ctx.fillText(rel?'ПЕРЕЗ.':(w.clipLeft+'/'+(w.reserve===Infinity?'∞':w.reserve)),x+4,y+sz-9);
+  x+=sz+gap;});
+ // мини-карта
+ const mw=150,mh=104,mx=W-14-mw,my=14;
+ ctx.globalAlpha=.75;ctx.fillStyle='#0a0f1e';ctx.fillRect(mx,my,mw,mh);
+ ctx.strokeStyle='#3a4a6a';ctx.strokeRect(mx,my,mw,mh);
+ const map=(px,py)=>[mx+px/W*mw,my+py/H*mh];
+ ctx.fillStyle='#ff4d4d';B.enemies.forEach(e=>{if(!e.dead){const[m1,m2]=map(e.x,e.y);ctx.fillRect(m1-2,m2-2,4,4);}});
+ ctx.fillStyle='#4dff7a';B.allies.forEach(e=>{const[m1,m2]=map(e.x,e.y);ctx.fillRect(m1-2,m2-2,4,4);});
+ if(B.transport){const[m1,m2]=map(B.transport.x,B.transport.y);ctx.fillStyle='#5bd0ff';ctx.fillRect(m1-3,m2-3,6,6);}
+ const[px,py]=map(p.x,p.y);ctx.save();ctx.translate(px,py);ctx.rotate(p.a);ctx.fillStyle='#fff';
+ ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-4,4);ctx.lineTo(-4,-4);ctx.closePath();ctx.fill();ctx.restore();ctx.globalAlpha=1;
+ // таймер конвоя
+ if(B.transport){ctx.fillStyle='#cfe3ff';ctx.font='13px monospace';ctx.textAlign='center';
+  ctx.fillText('ЗАЩИТА: '+Math.ceil(B.transT)+' с',W/2-110,my+12);ctx.textAlign='left';}
+ // очки/волны
+ ctx.fillStyle='#cfe3ff';ctx.font='13px monospace';
+ let info='ОЧКИ: '+B.score;if(B.combo>1)info+=' ×'+(1+Math.min(4,B.combo));
+ const M=MISSIONS[B.mi];
+ if(M.type==='waves')info+=' · ВОЛНА '+(B.wave+1)+'/'+M.waves.length;
+ if(M.type==='assault'||M.type==='asteroids'||M.type==='fleet')info+=' · ВРАГОВ: '+B.enemies.filter(e=>!e.dead).length;
+ ctx.fillText(info,14,28);
+ // перегрев
+ if(p.heat>0){ctx.fillStyle='#222c40';ctx.fillRect(12,H-100,120,8);
+  ctx.fillStyle=p.overheated?'#ff4d4d':'#ffb060';ctx.fillRect(12,H-100,120*p.heat/100,8);}
+}
+// ===================== ВВОД =====================
+let touchFire=false,lastTouch=null;
+addEventListener('keydown',e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key==='Escape'&&B&&!B.over){B.paused=!B.paused;show(B.paused?'scr-pause':null);if(B.paused)touchUI(false);else touchUI(isTouch());}
+ if(B&&!B.paused&&!B.over){
+  if(e.key>='1'&&e.key<='3')selectSlot(+e.key-1);
+  if(e.key.toLowerCase()==='q'){B.player.thrust=!B.player.thrust;}
+  if(e.key.toLowerCase()==='e')dock();}
+ ensureAudio();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=innerWidth,H=innerHeight;function resize(){W=innerWidth;H=innerHeight;cv.width=W;cv.height=H;}resize();addEventListener('resize',resize);
+cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+cv.addEventListener('mousedown',e=>{mouse.down=true;ensureAudio();});
+addEventListener('mouseup',()=>mouse.down=false);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+// тач
+cv.addEventListener('touchstart',e=>{ensureAudio();
+ for(const t of e.changedTouches){
+  if(t.clientX<innerWidth/2){joy={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY,dx:0,dy:0};}
+  else{lastTouch={x:t.clientX,y:t.clientY};touchFire=true;}}
+ e.preventDefault();},{passive:false});
+cv.addEventListener('touchmove',e=>{
+ for(const t of e.changedTouches){if(joy&&t.identifier===joy.id){joy.x=t.clientX;joy.y=t.clientY;
+  const dx=t.clientX-joy.ox,dy=t.clientY-joy.oy,m=Math.hypot(dx,dy);
+  joy.dx=m>10?dx/m:0;joy.dy=m>10?dy/m:0;}}
+ lastTouch=null;e.preventDefault();},{passive:false});
+const endT=e=>{for(const t of e.changedTouches){if(joy&&t.identifier===joy.id)joy=null;touchFire=false;}};
+cv.addEventListener('touchend',endT);cv.addEventListener('touchcancel',endT);
+function dock(){
+ const p=B.player;let best=null,bd=260;
+ B.allies.forEach(a=>{if(a.hp>0){const dd=Math.hypot(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=a;}}});
+ if(!best){toast('Рядом нет союзника');return;}
+ p.x=best.x;p.y=best.y;p.hp=Math.min(p.maxHp,p.hp+20);best.hp=-1;
+ B.allies=B.allies.filter(a=>a.hp>0);toast('Пересадка выполнена, +20 корпуса');
+}
+// сенсорные кнопки
+function bindBtn(id,down,up){const el=document.getElementById(id);
+ el.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();down();},{passive:false});
+ if(up)el.addEventListener('touchend',e=>{e.preventDefault();up();});}
+bindBtn('fireBtn',()=>touchFire=true,()=>touchFire=false);
+bindBtn('thrBtn',()=>{if(B)B.player.thrust=!B.player.thrust;});
+bindBtn('dockBtn',()=>{if(B)dock();});
+document.querySelectorAll('#sl .sb').forEach((el,i)=>el.addEventListener('touchstart',e=>{e.preventDefault();selectSlot(i);},{passive:false}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&B&&!B.over){B.paused=true;show('scr-pause');touchUI(false);}});
+// ===================== КНОПКИ ЭКРАНОВ =====================
+document.getElementById('b-camp').onclick=()=>{renderMissions();show('scr-missions');};
+document.getElementById('b-hang').onclick=()=>{renderHangar();show('scr-hangar');};
+document.getElementById('b-reset').onclick=()=>{localStorage.removeItem(SK);save=loadSave();store();xpHtml('m');toast('Прогресс сброшен');};
+document.getElementById('t-ships').onclick=()=>{hTab='ships';document.getElementById('t-ships').classList.add('on');document.getElementById('t-weap').classList.remove('on');renderHangar();};
+document.getElementById('t-weap').onclick=()=>{hTab='weap';document.getElementById('t-weap').classList.add('on');document.getElementById('t-ships').classList.remove('on');renderHangar();};
+document.getElementById('h-back').onclick=()=>{show('scr-menu');xpHtml('m');};
+document.getElementById('h-go').onclick=()=>{renderMissions();show('scr-missions');};
+document.getElementById('ms-back').onclick=()=>{renderHangar();show('scr-hangar');};
+document.getElementById('p-res').onclick=()=>{if(B){B.paused=false;show(null);touchUI(isTouch());}};
+document.getElementById('p-menu').onclick=()=>{B=null;touchUI(false);show('scr-menu');xpHtml('m');};
+document.getElementById('p-vol').oninput=e=>{save.vol=+e.target.value;store();if(gm)gm.gain.value=save.vol/100;};
+document.getElementById('p-auto').onchange=e=>{save.autoAim=e.target.checked;store();};
+document.getElementById('d-retry').onclick=()=>startBattle(B.mi);
+document.getElementById('d-menu').onclick=()=>{B=null;show('scr-menu');xpHtml('m');};
+document.getElementById('v-next').onclick=()=>{if(B.nextMi!==null&&B.nextMi!==undefined){renderMissions();show('scr-missions');}else{B=null;show('scr-menu');xpHtml('m');}};
+document.getElementById('v-menu').onclick=()=>{B=null;show('scr-menu');xpHtml('m');};
+// ===================== ЦИКЛ =====================
+xpHtml('m');
+let lt=performance.now();
+function loop(t){const dt=Math.min(.05,(t-lt)/1000);lt=t;
+ if(B&&!B.paused)update(dt);
+ draw();
+ requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
